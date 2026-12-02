@@ -6,7 +6,8 @@ import { Button } from '@/components/ui/button'
 import { useSession } from '@/features/auth/useSession'
 import { api, type ApiError, type IssueSummary, type SprocketRun } from '@/lib/api'
 import { SprocketMark } from './SprocketMark'
-import { defaultWorkflow, splitWorkflows, useSprocketPrefs, useSprocketWorkflows } from './useSprocket'
+import { defaultWorkflow, splitWorkflows, useDefaultsPrefs, useSprocketWorkflows } from './useSprocket'
+import { useTicketProject } from './worktree'
 
 /**
  * "Run with Sprocket": the workflows Sprocket offers, to start one on the ticket. The ticket's worktree is
@@ -28,9 +29,10 @@ export function AgentsMenu({
   const [open, setOpen] = useState(false)
   const rootRef = useRef<HTMLDivElement>(null)
   const workflows = useSprocketWorkflows(open)
-  const defaults = useSprocketPrefs((s) => s.defaults)
+  const prefs = useDefaultsPrefs()
+  const repo = useTicketProject(issue)
   const { plain, ask } = splitWorkflows(workflows.data)
-  const preferred = defaultWorkflow(workflows.data, defaults, issue.projectKey)
+  const preferred = defaultWorkflow(workflows.data, prefs, issue.projectKey, repo?.id)
   const listed = preferred ? [preferred, ...plain.filter((w) => w.id !== preferred.id)] : plain
   // The request being written, once "Ask an agent…" is picked
   const [request, setRequest] = useState<string | null>(null)

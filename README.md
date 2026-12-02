@@ -24,6 +24,21 @@ before it is installed (Settings > About lets you check by hand, or turn the che
 
 Tracket only ever talks to the Jira site you sign in to.
 
+### Pinned tickets, views and new tickets
+
+- **Pin** a ticket (the pin on its row, or in its top row) to keep it at the top of the list, in a Pinned group you
+  reorder by dragging. The Open list shows every pinned ticket, also one assigned to someone else; a view shows the
+  pinned tickets it finds.
+- **My views**, under the tabs: lists of your own, made with chips (project, status, assignee, due date) or with JQL,
+  or from one of your starred Jira filters, grouped by status, assignee or project. The builder previews what Jira
+  finds, and each view's chip says how many.
+- **Status rules** (Settings > Status rules): moving a ticket to In Progress assigns it to you, also when someone else
+  has it. The status menu says so before you pick, and Undo gives the ticket back. You can change the statuses, keep
+  it to unassigned tickets, or turn it off.
+- **New ticket** (Ctrl N, or the button next to the search): pick the project, the type and the repository it is worked
+  in (Automatic: the one linked to its Jira project), write it, create it in Jira.
+  With Sprocket, you can write a sentence instead and let an agent draft it (see below).
+
 ### "Start working" (optional)
 
 For a ticket, Tracket can create a git worktree named after it (`<repo>/.claude/worktrees/<KEY>`, on a branch
@@ -40,7 +55,10 @@ worktree (never over uncommitted changes), or create it in a folder of your own 
 a folder picker. The folder proposed is `~/.herdr/worktrees` for herdr and `~/.tracket/worktrees` otherwise; avoid
 `.vscode` folders, which VS Code keeps its extensions and settings in.
 
-You link each Jira project to a local repository in Settings > Quick start. Git must be installed.
+You link projects to local repositories in Settings > Quick start: a project takes the tickets with its 1 or 2
+metadata (a Jira project, a component…), or, set to **Manual**, the tickets you put in it yourself with the arrow next
+to Start working. A ticket put in a project by hand goes there whatever its metadata; Automatic gives it back to them.
+Git must be installed.
 
 ### Sprocket agents (optional)
 
@@ -58,11 +76,18 @@ gets:
   lists says it too (Needs you, Agent running, Run failed);
 - **Hand to agents** while dragging tickets: drop them on one of Sprocket's workflows (each ticket gets its own run, in
   its own worktree), on **Ask an agent…** to say in words what you want done, or on Approve, Retry or Stop for the runs
-  they have. Dropping them on the Agents tab starts each project's default workflow, set in Settings > Sprocket;
+  they have. Dropping them on the Agents tab starts each ticket's default workflow, set in Settings > Sprocket per
+  repository (the Quick start project the ticket is worked in) and per Jira project for tickets whose repository has none;
 - a Windows notification when an agent waits for your approval or a run fails;
-- comments a workflow posted on the ticket marked **via Sprocket**.
+- comments a workflow posted on the ticket marked **via Sprocket**;
+- **Draft with Sprocket** in New ticket: you write a sentence, Tracket looks for similar open tickets of the project,
+  and one of Sprocket's agents (the `planner` agent type by default) reads the project's repository and drafts the
+  title, type, priority, labels, description and sub-tasks, and points out a duplicate. You edit the draft, ask for
+  changes, then create it in Jira, create it and start working, or create it and hand it to the project's default
+  workflow. Or comment on the duplicate instead. It needs the Jira project linked to a repository in
+  Settings > Quick start.
 
-Each of the ticket section, the tab, the notifications and the button can be turned off in Settings > Sprocket.
+Each of the ticket section, the tab, the notifications, the button and drafting can be turned off in Settings > Sprocket.
 Nothing shows until you sign in. Sprocket runs on this computer
 (`http://127.0.0.1:47821`), and Tracket reads Sprocket's token from the keychain when you sign in, so there is nothing
 to paste; a Sprocket elsewhere needs https and its token.
@@ -82,6 +107,8 @@ Tracket is built so you can check what it does with your data.
 | Sprocket's runs, steps, approvals and board | Fetched from Sprocket when displayed, and every half minute for the tickets' agent states; kept in memory | Only on this computer. |
 | Default workflow per project | The app's local storage | Only on this computer. |
 | A note you post on a run's board | Sent to Sprocket, with your display name | Sprocket and the run's agents. |
+| A new ticket's note, its project, the tickets you link and similar open tickets (key, title, status) | Sent to Sprocket with "Draft with Sprocket", with the project's repository folder and your display name | Sprocket and the drafting agent, which reads that folder and never changes it. |
+| Pinned tickets and saved views | The app's local storage | Only on this computer. They hold ticket keys, names and JQL. |
 | The prompt for Claude Code | Passed as a command-line argument to `herdr-app` | The ticket key, title and link. It is visible in this computer's process list while the command starts, then goes to Claude Code, which has its own data policy. Only when you use herdr. |
 
 - **No telemetry.** There is no analytics and no crash reporting. The network destinations are your Jira site

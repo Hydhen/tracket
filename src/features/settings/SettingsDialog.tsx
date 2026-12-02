@@ -1,4 +1,4 @@
-import { CircleCheck, Cog, Info, ListChecks, LogOut, PanelTop, Palette, Rocket, UserRoundCheck, X, type LucideIcon } from 'lucide-react'
+import { ArrowRightLeft, CircleCheck, Cog, Info, ListChecks, LogOut, PanelTop, Palette, Rocket, UserRoundCheck, X, type LucideIcon } from 'lucide-react'
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { Spinner } from '@/components/Spinner'
@@ -12,16 +12,18 @@ import { QuickStartSettings } from '@/features/workspace/QuickStartSettings'
 import { SprocketSettings } from '@/features/sprocket/SprocketSettings'
 import { cn } from '@/lib/utils'
 import { ResolveDefaultsSettings } from '@/features/transitions/ResolveDefaultsSettings'
+import { StatusRulesSettings } from '@/features/transitions/StatusRulesSettings'
 import { AppearanceSettings } from './AppearanceSettings'
 import { TicketDetailsSettings } from './TicketDetailsSettings'
 
-type Category = 'appearance' | 'details' | 'bulk' | 'resolve' | 'assignees' | 'quickstart' | 'sprocket' | 'account' | 'about'
+type Category = 'appearance' | 'details' | 'bulk' | 'resolve' | 'rules' | 'assignees' | 'quickstart' | 'sprocket' | 'account' | 'about'
 
 const CATEGORIES: { id: Category; label: string; icon: LucideIcon }[] = [
   { id: 'appearance', label: 'Appearance', icon: Palette },
   { id: 'details', label: 'Ticket details', icon: PanelTop },
   { id: 'bulk', label: 'Bulk edit', icon: ListChecks },
   { id: 'resolve', label: 'Resolve defaults', icon: CircleCheck },
+  { id: 'rules', label: 'Status rules', icon: ArrowRightLeft },
   { id: 'assignees', label: 'Favorite assignees', icon: UserRoundCheck },
   { id: 'quickstart', label: 'Quick start', icon: Rocket },
   { id: 'sprocket', label: 'Sprocket', icon: Cog },
@@ -68,6 +70,10 @@ function AccountSettings({ site }: { site?: string }) {
           When you start a Sprocket workflow, the ticket key, title, link and worktree folder are sent to Sprocket, with
           what you wrote when you ask an agent. Tracket asks Sprocket for your tickets' agent states every half minute.
           Signing out also removes the Sprocket connection.
+        </li>
+        <li>
+          With Draft with Sprocket, what you write for a new ticket, its project, the tickets you link and similar open
+          tickets (key, title, status) are sent to Sprocket with the project's repository folder.
         </li>
       </ul>
 
@@ -188,6 +194,7 @@ export function SettingsDialog({
             {category === 'details' && <TicketDetailsSettings />}
             {category === 'bulk' && <BulkEditSettings />}
             {category === 'resolve' && <ResolveDefaultsSettings />}
+            {category === 'rules' && <StatusRulesSettings />}
             {category === 'assignees' && <AssigneeSettings />}
             {category === 'quickstart' && <QuickStartSettings initialProject={linkProject} />}
             {category === 'sprocket' && <SprocketSettings />}

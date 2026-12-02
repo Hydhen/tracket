@@ -20,6 +20,7 @@ import { summarizeChildren } from '@/features/tree/progress'
 import { childrenQuery } from '@/features/tree/useTree'
 import { transitionId, useLearnedFields } from './learnedFields'
 import type { TicketMoves } from './movesContext'
+import { assignOnMove } from './statusRules'
 import {
   moveInput,
   namedIn,
@@ -67,6 +68,8 @@ export interface MoveToast {
   retry?: () => void
   /** Puts back what the toast reports (an assignment): Undo does it instead of undoing a move */
   revert?: () => void
+  /** Tickets the move also assigned to the user (Settings › Status rules), as they were: Undo gives them back */
+  assigned?: IssueSummary[]
 }
 
 /** Where a drag started: tickets dragged from the board can also be dropped on the Open list, to take them. */
@@ -191,7 +194,11 @@ export function useMovesController({
     applyPatches(Object.fromEntries(Object.entries(statuses).map(([key, status]) => [key, { status }])))
 
   /** Once the dust has settled, reload from Jira what the optimistic update only guessed. */
-  const scheduleSync = (keys: string[]) => {
+  /**
+   * `sidebar`: also reload the sidebar's lists. Not after an assignment: Jira's search takes a while to know of it, and
+   * would take the tickets back out of the Open list (see `setAssignees`).
+   */
+  const scheduleSync = (keys: string[], sidebar = true) => {
     keys.forEach((key) => queryClient.removeQueries({ queryKey: ['transitions', key] }))
     window.clearTimeout(timers.current.sync)
     timers.current.sync = window.setTimeout(() => {
@@ -200,7 +207,7 @@ export function useMovesController({
       })
       // The sidebar's tabs (Open, Closed, Tree) are reloaded even when not showing, so none of them
       // is out of date when the person switches to it: it appears already right, with nothing loading
-      queryClient.invalidateQueries({ predicate: (q) => isSidebarQuery(q.queryKey), refetchType: 'all' })
+      if (sidebar) queryClient.invalidateQueries({ predicate: (q) => isSidebarQuery(q.queryKey), refetchType: 'all' })
     }, SYNC_DELAY_MS)
   }
 
@@ -301,6 +308,29 @@ export function useMovesController({
 
     // Tickets Jira refused go back to where they were
     if (failed.length > 0) applyStatuses(Object.fromEntries(failed.map((f) => [f.issue.key, f.issue.status])))
+
+    // The status rules can also make the user the assignee (moving to In Progress, by default)
+    const toAssign = ok.filter((i) => assignOnMove(i, target, me))
+    let assigned: IssueSummary[] = []
+    const assignErrors: string[] = []
+    if (toAssign.length > 0) {
+      // In their new status: the Open list they join shows them there
+      const result = await setAssignees(
+        toAssign.map((i) => ({ ...i, status: target })),
+        () => me,
+        (i) => i.assignee,
+      )
+      // As they were before the move, for Undo
+      assigned = toAssign.filter((i) => result.ok.some((o) => o.key === i.key))
+      assignErrors.push(...result.failed.map((f) => `Not assigned to you: ${f.message}`))
+    }
+    const assignMessage =
+      assigned.length === 0
+        ? undefined
+        : assigned.length > 1
+          ? `${assigned.length} tickets assigned to you`
+          : `Assigned to you${assigned[0].assignee ? ` (was ${assigned[0].assignee.displayName})` : ''}`
+
     if (ok.length > 0) flashRows(ok.map((i) => i.key))
     if (ok.length > 0 || failed.length > 0) {
       const retry =
@@ -311,11 +341,23 @@ export function useMovesController({
               failed.map((f) => f.message).join('\n'),
             )
           : undefined
+      const errors = [...failed.map((f) => f.message), ...assignErrors]
       showToast(
-        { moved: ok, to: target, errors: failed.map((f) => f.message), failedUrl: failed[0]?.issue.url, retry },
-        failed.length > 0 ? ERROR_TOAST_MS : TOAST_MS,
+        {
+          moved: ok,
+          to: target,
+          message: assignMessage,
+          errors,
+          failedUrl: failed[0]?.issue.url,
+          retry,
+          assigned,
+        },
+        errors.length > 0 ? ERROR_TOAST_MS : TOAST_MS,
       )
-      scheduleSync(issues.map((i) => i.key))
+      scheduleSync(
+        issues.map((i) => i.key),
+        assigned.length === 0,
+      )
     }
   }
 
@@ -458,14 +500,28 @@ export function useMovesController({
     // `moved` holds the tickets as they were: their status is where Undo goes
     const { ok, failed } = await transitionAll(current.moved, (issue) => issue.status)
     applyStatuses(Object.fromEntries(ok.map((i) => [i.key, i.status])))
+    // Tickets the move assigned to the user go back to who had them (those that went back to their status)
+    const reassign = (current.assigned ?? []).filter((i) => ok.some((o) => o.key === i.key))
+    const reassigned =
+      reassign.length > 0
+        ? await setAssignees(
+            reassign,
+            (i) => i.assignee,
+            () => me,
+          )
+        : { ok: [], failed: [] }
     if (ok.length > 0) flashRows(ok.map((i) => i.key))
-    if (failed.length > 0) {
+    const errors = [...failed.map((f) => f.message), ...reassigned.failed.map((f) => `Still assigned to you: ${f.message}`)]
+    if (errors.length > 0) {
       showToast(
-        { moved: [], errors: failed.map((f) => f.message), failedUrl: failed[0].issue.url },
+        { moved: [], errors, failedUrl: (failed[0] ?? reassigned.failed[0])?.issue.url },
         ERROR_TOAST_MS,
       )
     }
-    scheduleSync(current.moved.map((i) => i.key))
+    scheduleSync(
+      current.moved.map((i) => i.key),
+      reassign.length === 0,
+    )
   }
 
   /**
@@ -656,6 +712,12 @@ export function useMovesController({
     endDrag,
     move: (issues, target) => void requestMove(issues, target),
     edit: (issues) => setEditing(issues),
+    notify: (message, revert, errors = []) =>
+      showToast({ moved: [], message, errors, revert }, errors.length > 0 ? ERROR_TOAST_MS : TOAST_MS),
+    assignHint: (issue, target) => {
+      const rule = assignOnMove(issue, target, me)
+      return rule ? (rule.from ? `takes it from ${rule.from.displayName}` : 'assigns you') : null
+    },
   }
 
   // Esc cancels a drag, then clears a group (the edit dialog handles its own Esc)

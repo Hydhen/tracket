@@ -16,10 +16,11 @@ export function onePerProject(issues: IssueSummary[], max = 5): IssueSummary[] {
   return [...seen.values()].slice(0, max)
 }
 
-export function useIssues(jql: string) {
+export function useIssues(jql: string, enabled = true) {
   return useQuery<IssueList, ApiError>({
     queryKey: ['issues', jql],
     queryFn: () => api.searchIssues(jql),
+    enabled: enabled && jql !== '',
     refetchInterval: 90_000,
     placeholderData: keepPreviousData,
     retry: (count, error) => error.kind === 'network' && count < 2,
