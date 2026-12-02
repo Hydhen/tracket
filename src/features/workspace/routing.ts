@@ -8,13 +8,16 @@ export interface Condition {
 }
 
 /**
- * A project to work on: the tickets that have all of its 1 or 2 metadata belong to it, and it
- * lives in the folder at `path`.
+ * A project to work on: the tickets that have all of its 1 or 2 metadata belong to it (or, for a manual one, those
+ * put in it by hand on the ticket), and it lives in the folder at `path`.
  */
 export interface WorkProject {
   id: string
   name: string
+  /** Empty for a manual project */
   when: Condition[]
+  /** No metadata: a ticket belongs to it when it is picked on the ticket */
+  manual?: boolean
   /** The project's root folder: a repository, or a folder inside one (a monorepo's package) */
   path: string
 }
@@ -61,6 +64,18 @@ export function pickProject(projects: WorkProject[], values: FieldValues): WorkP
     if (!best || project.when.length > best.when.length) best = project
   }
   return best
+}
+
+/**
+ * The project a ticket belongs to: the one picked on the ticket when it still exists (a choice by hand wins over the
+ * metadata), else the one its metadata say.
+ */
+export function resolveProject(
+  projects: WorkProject[],
+  chosenId: string | undefined,
+  values: FieldValues,
+): WorkProject | undefined {
+  return (chosenId && projects.find((p) => p.id === chosenId)) || pickProject(projects, values)
 }
 
 export const describeWhen = (when: Condition[]) => when.map((c) => `${c.name} = ${c.value}`).join(' and ')

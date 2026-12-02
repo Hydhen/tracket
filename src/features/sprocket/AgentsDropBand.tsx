@@ -4,7 +4,8 @@ import type { IssueSummary, SprocketTicket } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { useAgentActions, useAgentsUi } from './agentActions'
 import { SprocketMark } from './SprocketMark'
-import { agentStatus, defaultWorkflow, splitWorkflows, useSprocketPrefs, useSprocketReady, useSprocketTickets, useSprocketWorkflows } from './useSprocket'
+import { useProjects } from '@/features/workspace/repos'
+import { agentStatus, defaultWorkflow, splitWorkflows, useDefaultsPrefs, useSprocketReady, useSprocketTickets, useSprocketWorkflows } from './useSprocket'
 
 type Colors = { glow: string; tint: string }
 const AGENTS: Colors = { glow: 'var(--zone-agents)', tint: 'var(--zone-agents-tint)' }
@@ -80,7 +81,8 @@ export function AgentsDropBand({ issues, onDone }: { issues: IssueSummary[]; onD
   const ready = useSprocketReady()
   const workflows = useSprocketWorkflows(ready)
   const tickets = useSprocketTickets().byKey
-  const defaults = useSprocketPrefs((s) => s.defaults)
+  const prefs = useDefaultsPrefs()
+  const chosen = useProjects((s) => s.chosen)
   const { start, onRuns } = useAgentActions()
   const ask = useAgentsUi((s) => s.ask)
   const [hover, setHover] = useState<string | null>(null)
@@ -88,7 +90,10 @@ export function AgentsDropBand({ issues, onDone }: { issues: IssueSummary[]; onD
 
   const { plain, ask: askWorkflow } = splitWorkflows(workflows.data)
   const projects = [...new Set(issues.map((i) => i.projectKey))]
-  const projectDefault = projects.length === 1 ? defaultWorkflow(workflows.data, defaults, projects[0])?.id : undefined
+  // Marked Default when the tickets share it: same Jira project, and same repository when picked by hand
+  const repos = [...new Set(issues.map((i) => chosen[i.key]))]
+  const projectDefault =
+    projects.length === 1 && repos.length === 1 ? defaultWorkflow(workflows.data, prefs, projects[0], repos[0])?.id : undefined
   const many = issues.length > 1
 
   const runs = issues.flatMap((i) => (tickets.get(i.key) ? [tickets.get(i.key)!] : []))

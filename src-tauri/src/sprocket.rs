@@ -293,6 +293,58 @@ pub async fn sprocket_decide(
     send(&http, &connection()?, Method::POST, &format!("/v1/approvals/{id}"), Some(body)).await.map(drop)
 }
 
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Ask {
+    /// The agent type that answers
+    agent_type: String,
+    /// The repository it may read
+    folder: String,
+    /// What the question is about
+    context: String,
+    question: String,
+    asked_by: String,
+}
+
+/// Asks one of Sprocket's agents a question, outside any run: it reads the folder and answers in words. Sends what is
+/// asked, its context and the folder.
+#[tauri::command]
+pub async fn sprocket_ask(http: tauri::State<'_, reqwest::Client>, ask: Ask) -> Result<Value> {
+    if ask.agent_type.is_empty() || !ask.agent_type.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') {
+        return Err(AppError::new("invalidQuery", "Invalid agent type"));
+    }
+    let body = json!({
+        "agentType": ask.agent_type,
+        "folder": ask.folder,
+        "context": ask.context,
+        "question": ask.question,
+        "askedBy": ask.asked_by,
+    });
+    send(&http, &connection()?, Method::POST, "/v1/questions", Some(body)).await
+}
+
+/// A question and its answers so far.
+#[tauri::command]
+pub async fn sprocket_question(http: tauri::State<'_, reqwest::Client>, id: String) -> Result<Value> {
+    valid_id(&id, "question")?;
+    send(&http, &connection()?, Method::GET, &format!("/v1/questions/{id}"), None).await
+}
+
+/// Asks more in the same session, once the last answer is in.
+#[tauri::command]
+pub async fn sprocket_follow_up(http: tauri::State<'_, reqwest::Client>, id: String, question: String) -> Result<Value> {
+    valid_id(&id, "question")?;
+    let body = json!({ "question": question });
+    send(&http, &connection()?, Method::POST, &format!("/v1/questions/{id}/follow-ups"), Some(body)).await
+}
+
+/// Stops the agent answering.
+#[tauri::command]
+pub async fn sprocket_cancel_question(http: tauri::State<'_, reqwest::Client>, id: String) -> Result<()> {
+    valid_id(&id, "question")?;
+    send(&http, &connection()?, Method::POST, &format!("/v1/questions/{id}/cancel"), None).await.map(drop)
+}
+
 /// Posts a note on a run's board, for its agents (`to`: a step or an agent type; everyone when none).
 #[tauri::command]
 pub async fn sprocket_post_note(

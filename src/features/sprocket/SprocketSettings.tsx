@@ -4,6 +4,7 @@ import { Spinner } from '@/components/Spinner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useIssues, viewJql } from '@/features/issues/useIssues'
+import { useProjects } from '@/features/workspace/repos'
 import { api, type ApiError, type SprocketSession } from '@/lib/api'
 import { splitWorkflows, useSprocketPrefs, useSprocketReady, useSprocketSession, useSprocketWorkflows } from './useSprocket'
 
@@ -19,11 +20,16 @@ const DATA: [string, string, string][] = [
   ],
   ['What you ask an agent to do', 'Sent to Sprocket with "Ask an agent"', 'Sprocket and its agents'],
   [
+    "A new ticket's note, its project, the tickets you link and similar open tickets (key, title, status)",
+    'Sent to Sprocket with "Draft with Sprocket", with the folder of the project\'s repository',
+    'Sprocket and the drafting agent, which reads that folder',
+  ],
+  [
     'Runs, stages and approvals',
     "Fetched from Sprocket when displayed, and every half minute for the tickets' agent states; kept in memory",
     'Only on this computer',
   ],
-  ['Default workflow per project', "This app's settings on this computer", 'Only you'],
+  ['Default workflow per repository and per Jira project', "This app's settings on this computer", 'Only you'],
 ]
 
 const TOGGLES = [
@@ -31,58 +37,115 @@ const TOGGLES = [
   ['tab', 'Agents tab in the sidebar', 'Your tickets an agent is working on, with a dot when one needs you'],
   ['notify', 'Notify me when an agent needs me', 'A Windows notification for approvals and failed runs'],
   ['button', 'Agents button next to Start working', 'Start a workflow on the ticket, in its worktree'],
+  ['draft', 'Draft new tickets with Sprocket', 'In New ticket (Ctrl N): an agent drafts the fields from a sentence, and you review'],
 ] as const
 
-/** Which workflow the Agents menu and the Agents tab start for a project's tickets. */
+/** One row: a repository or a Jira project, and its default workflow */
+function DefaultRow({
+  id,
+  label,
+  hint,
+  mono,
+  value,
+  workflows,
+  onChange,
+}: {
+  id: string
+  label: string
+  hint?: string
+  mono?: boolean
+  value: string
+  workflows: { id: string; name: string }[]
+  onChange: (workflow: string | null) => void
+}) {
+  const gone = value && !workflows.some((w) => w.id === value)
+  return (
+    <div className="flex items-center gap-3">
+      <label htmlFor={id} className="flex w-44 shrink-0 flex-col" title={hint}>
+        <span className={mono ? 'font-mono text-[13px] font-medium' : 'text-[13px] font-medium'}>{label}</span>
+        {hint && <span className="truncate text-xs text-muted-foreground">{hint}</span>}
+      </label>
+      <select
+        id={id}
+        aria-label={`Default workflow for ${label}`}
+        className="h-8 min-w-60 rounded-md border bg-transparent px-2 text-sm"
+        value={value}
+        onChange={(e) => onChange(e.target.value || null)}
+      >
+        <option value="">None</option>
+        {workflows.map((w) => (
+          <option key={w.id} value={w.id}>
+            {w.name}
+          </option>
+        ))}
+        {gone && <option value={value}>{value} (no longer offered)</option>}
+      </select>
+    </div>
+  )
+}
+
+/**
+ * Which workflow the Agents menu, the Agents tab and New ticket start for a ticket: its repository's (the Quick start
+ * project it is worked in), else its Jira project's.
+ */
 function ProjectDefaults() {
   const ready = useSprocketReady()
   const workflows = useSprocketWorkflows(ready)
   const { plain } = splitWorkflows(workflows.data)
-  const defaults = useSprocketPrefs((s) => s.defaults)
-  const setDefault = useSprocketPrefs((s) => s.setDefault)
+  const prefs = useSprocketPrefs()
+  const repos = useProjects((s) => s.projects)
   // The projects of your open tickets, and those that already have a default
   const issues = useIssues(viewJql('open')).data?.issues ?? []
-  const projects = [...new Set([...issues.map((i) => i.projectKey), ...Object.keys(defaults)])].sort()
+  const projects = [...new Set([...issues.map((i) => i.projectKey), ...Object.keys(prefs.defaults)])].sort()
 
   return (
     <>
-      <h3 className="mt-8 text-xs font-medium uppercase tracking-wide text-muted-foreground">Default workflow per project</h3>
+      <h3 className="mt-8 text-xs font-medium uppercase tracking-wide text-muted-foreground">Default workflows</h3>
       <p className="mt-1 text-xs text-muted-foreground">
-        Pre-selected in the ticket's Agents menu, and what dropping tickets on the Agents tab starts.
+        Pre-selected in the ticket's Agents menu and in New ticket, and what dropping tickets on the Agents tab starts.
+        A ticket takes its repository's; without one, its Jira project's.
       </p>
       {!ready ? (
         <p className="mt-2.5 text-sm text-muted-foreground">Sign in to Sprocket to pick them.</p>
-      ) : projects.length === 0 ? (
-        <p className="mt-2.5 text-sm text-muted-foreground">None of your open tickets yet.</p>
       ) : (
-        <div className="mt-2.5 flex flex-col gap-2">
-          {projects.map((project) => {
-            const value = defaults[project] ?? ''
-            const gone = value && !plain.some((w) => w.id === value)
-            return (
-              <div key={project} className="flex items-center gap-3">
-                <label htmlFor={`sprocket-default-${project}`} className="w-24 shrink-0 font-mono text-[13px] font-medium">
-                  {project}
-                </label>
-                <select
+        <>
+          <h4 className="mt-3 text-[13px] font-semibold">Per repository</h4>
+          {repos.length === 0 ? (
+            <p className="mt-1.5 text-sm text-muted-foreground">No repository yet: add one in Settings › Quick start.</p>
+          ) : (
+            <div data-part="repo-defaults" className="mt-2 flex flex-col gap-2">
+              {repos.map((r) => (
+                <DefaultRow
+                  key={r.id}
+                  id={`sprocket-repo-default-${r.id}`}
+                  label={r.name}
+                  hint={r.path}
+                  value={prefs.repoDefaults[r.id] ?? ''}
+                  workflows={plain}
+                  onChange={(w) => prefs.setRepoDefault(r.id, w)}
+                />
+              ))}
+            </div>
+          )}
+          <h4 className="mt-4 text-[13px] font-semibold">Per Jira project, when the repository has none</h4>
+          {projects.length === 0 ? (
+            <p className="mt-1.5 text-sm text-muted-foreground">None of your open tickets yet.</p>
+          ) : (
+            <div className="mt-2 flex flex-col gap-2">
+              {projects.map((project) => (
+                <DefaultRow
+                  key={project}
                   id={`sprocket-default-${project}`}
-                  aria-label={`Default workflow for ${project}`}
-                  className="h-8 min-w-60 rounded-md border bg-transparent px-2 text-sm"
-                  value={value}
-                  onChange={(e) => setDefault(project, e.target.value || null)}
-                >
-                  <option value="">None</option>
-                  {plain.map((w) => (
-                    <option key={w.id} value={w.id}>
-                      {w.name}
-                    </option>
-                  ))}
-                  {gone && <option value={value}>{value} (no longer offered)</option>}
-                </select>
-              </div>
-            )
-          })}
-        </div>
+                  label={project}
+                  mono
+                  value={prefs.defaults[project] ?? ''}
+                  workflows={plain}
+                  onChange={(w) => prefs.setDefault(project, w)}
+                />
+              ))}
+            </div>
+          )}
+        </>
       )}
     </>
   )
@@ -175,7 +238,7 @@ export function SprocketSettings() {
         )}
       </p>
 
-      <h3 className="mt-8 text-xs font-medium uppercase tracking-wide text-muted-foreground">On a ticket</h3>
+      <h3 className="mt-8 text-xs font-medium uppercase tracking-wide text-muted-foreground">In Tracket</h3>
       <div className="mt-2.5 flex flex-col gap-2.5">
         {TOGGLES.map(([key, label, help]) => (
           <label key={key} className="flex cursor-pointer items-start gap-2.5">
@@ -191,6 +254,21 @@ export function SprocketSettings() {
             </span>
           </label>
         ))}
+        {prefs.draft && (
+          <div className="flex items-center gap-3 pl-6.5">
+            <label htmlFor="sprocket-draft-agent" className="text-xs text-muted-foreground">
+              Agent type that drafts
+            </label>
+            <Input
+              id="sprocket-draft-agent"
+              className="h-8 w-44 font-mono text-[13px]"
+              value={prefs.draftAgent}
+              placeholder="planner"
+              onChange={(e) => prefs.setDraftAgent(e.target.value)}
+            />
+            <span className="text-xs text-muted-foreground">It reads the project's repository, never changes it.</span>
+          </div>
+        )}
       </div>
 
       <ProjectDefaults />

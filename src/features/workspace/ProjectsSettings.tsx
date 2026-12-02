@@ -35,8 +35,10 @@ interface Draft {
  * site, so they are read from it, not listed here.
  */
 export function ProjectsSettings({ initialProject }: { initialProject?: string }) {
-  const { projects, link, unlink } = useProjects()
+  const { projects, chosen, link, unlink } = useProjects()
   const [name, setName] = useState('')
+  // Manual: no metadata, its tickets are picked on each ticket
+  const [manual, setManual] = useState(false)
   const [drafts, setDrafts] = useState<Draft[]>([{ field: initialProject ? PROJECT_FIELD : '', value: initialProject ?? '' }])
   const [path, setPath] = useState('')
   const [checking, setChecking] = useState(false)
@@ -70,10 +72,13 @@ export function ProjectsSettings({ initialProject }: { initialProject?: string }
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
-    if (drafts.some((d) => !d.field || !d.value.trim())) return setError('Pick a field and give its value')
+    if (!manual && drafts.some((d) => !d.field || !d.value.trim())) return setError('Pick a field and give its value')
     if (!path.trim()) return setError('Pick the root folder of the project')
+    if (manual && !name.trim()) return setError('Name the project: it is what you pick on a ticket')
 
-    const when: Condition[] = drafts.map((d) => ({
+    const when: Condition[] = manual
+      ? []
+      : drafts.map((d) => ({
       field: d.field,
       name: catalog.find((f) => f.key === d.field)?.name ?? d.field,
       value: d.value.trim(),
@@ -84,8 +89,14 @@ export function ProjectsSettings({ initialProject }: { initialProject?: string }
     try {
       // Only checks that it is in a git repository: the folder is kept as it was given
       await api.checkRepo(path.trim())
-      link({ name: name.trim() || when.map((c) => c.value).join(' · '), when, path: path.trim() })
+      link({
+        name: name.trim() || when.map((c) => c.value).join(' · '),
+        when,
+        ...(manual ? { manual: true } : {}),
+        path: path.trim(),
+      })
       setName('')
+      setManual(false)
       setDrafts([{ field: '', value: '' }])
       setPath('')
     } catch (err) {
@@ -102,7 +113,8 @@ export function ProjectsSettings({ initialProject }: { initialProject?: string }
         A project is a root folder (a git repository, or a folder inside one) and the 1 or 2 metadata that tell its
         tickets apart, such as a component category and a component. The button that starts working on a ticket opens
         a worktree named after it in the project the ticket belongs to. When several projects fit, the one
-        with the most metadata wins.
+        with the most metadata wins. A manual project has no metadata: you pick it on each ticket, with the arrow next
+        to Start working, and a ticket picked by hand goes there whatever its metadata.
       </p>
 
       {projects.length > 0 && (
@@ -122,6 +134,15 @@ export function ProjectsSettings({ initialProject }: { initialProject?: string }
                   <td className="px-3 py-2 font-medium">{project.name}</td>
                   <td className="px-3 py-2">
                     <div className="flex flex-col items-start gap-1">
+                      {project.manual && (
+                        <span className="rounded bg-muted px-1.5 py-0.5 text-xs">
+                          Manual: picked on the ticket
+                          {(() => {
+                            const n = Object.values(chosen).filter((id) => id === project.id).length
+                            return n > 0 ? ` · ${n} ticket${n > 1 ? 's' : ''}` : ''
+                          })()}
+                        </span>
+                      )}
                       {project.when.map((c) => (
                         <span key={c.field} className="rounded bg-muted px-1.5 py-0.5 text-xs">
                           {c.name} = <span className="font-medium">{c.value}</span>
@@ -161,12 +182,36 @@ export function ProjectsSettings({ initialProject }: { initialProject?: string }
             aria-label="Project name"
             // Sent here from a ticket with no project: the new entry is waiting for its name
             autoFocus={!!initialProject}
-            placeholder="Optional: the values below by default"
+            placeholder={manual ? 'What you pick on a ticket' : 'Optional: the values below by default'}
             className={`min-w-0 flex-1 ${INPUT_CLASS}`}
           />
         </div>
 
-        {drafts.map((draft, i) => (
+        <div className="flex items-center gap-2">
+          <span className="w-16 shrink-0 text-xs text-muted-foreground">Tickets</span>
+          <div role="radiogroup" aria-label="How tickets belong to it" className="flex rounded-md bg-muted p-0.5">
+            {(
+              [
+                [false, 'By metadata'],
+                [true, 'Manual'],
+              ] as const
+            ).map(([value, label]) => (
+              <button
+                key={label}
+                type="button"
+                role="radio"
+                aria-checked={manual === value}
+                onClick={() => setManual(value)}
+                className={`rounded px-2.5 py-1 text-xs font-medium ${manual === value ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground'}`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          {manual && <span className="text-xs text-muted-foreground">You pick it on each ticket, next to Start working</span>}
+        </div>
+
+        {!manual && drafts.map((draft, i) => (
           <div key={i} className="flex flex-wrap items-center gap-2">
             <span className="w-16 shrink-0 text-xs text-muted-foreground">{i === 0 ? 'Ticket has' : 'and'}</span>
             <select
@@ -212,7 +257,7 @@ export function ProjectsSettings({ initialProject }: { initialProject?: string }
             )}
           </div>
         ))}
-        {drafts.length < MAX_CONDITIONS && (
+        {!manual && drafts.length < MAX_CONDITIONS && (
           <div className="pl-[4.5rem]">
             <Button
               type="button"

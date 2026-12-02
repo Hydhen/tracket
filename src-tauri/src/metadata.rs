@@ -380,7 +380,7 @@ pub(crate) fn is_account_id(s: &str) -> bool {
 }
 
 /// Jira labels are single words.
-fn is_label(s: &str) -> bool {
+pub(crate) fn is_label(s: &str) -> bool {
     !s.is_empty() && s.len() <= 255 && !s.chars().any(char::is_whitespace)
 }
 
@@ -579,7 +579,7 @@ struct RawUser {
     avatar_urls: Option<HashMap<String, String>>,
 }
 
-fn is_project_key(s: &str) -> bool {
+pub(crate) fn is_project_key(s: &str) -> bool {
     s.chars().next().is_some_and(|c| c.is_ascii_uppercase())
         && s.chars()
             .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_')

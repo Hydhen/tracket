@@ -2,7 +2,9 @@ import { useState } from 'react'
 import type { IssueSummary } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { useAgentActions } from './agentActions'
-import { agentStatus, defaultWorkflow, TONE_COLOR, useSprocketPrefs, useSprocketTickets, useSprocketWorkflows } from './useSprocket'
+import { useQueryClient } from '@tanstack/react-query'
+import { agentStatus, defaultWorkflow, TONE_COLOR, useDefaultsPrefs, useSprocketTickets, useSprocketWorkflows } from './useSprocket'
+import { ticketProject } from './worktree'
 
 /** What a ticket's row says about its latest Sprocket run: Needs you, Agent running, Run failed. */
 export function AgentChip({ issueKey }: { issueKey: string }) {
@@ -37,19 +39,22 @@ export function AgentsTabButton({
 }) {
   const [over, setOver] = useState(false)
   const workflows = useSprocketWorkflows(!!dragged)
-  const defaults = useSprocketPrefs((s) => s.defaults)
+  const prefs = useDefaultsPrefs()
+  const queryClient = useQueryClient()
   const { start } = useAgentActions()
 
-  const drop = () => {
+  // Each ticket gets its repository's default workflow, else its Jira project's
+  const drop = async () => {
     const issues = dragged ?? []
     onDropped()
-    const items = issues.flatMap((issue) => {
-      const w = defaultWorkflow(workflows.data, defaults, issue.projectKey)
+    const repos = await Promise.all(issues.map((issue) => ticketProject(queryClient, issue).catch(() => undefined)))
+    const items = issues.flatMap((issue, i) => {
+      const w = defaultWorkflow(workflows.data, prefs, issue.projectKey, repos[i]?.id)
       return w ? [{ issue, workflow: w.id, name: w.name }] : []
     })
     const skipped = issues
       .filter((i) => !items.some((it) => it.issue.key === i.key))
-      .map((i) => `${i.key}: no default workflow for ${i.projectKey} (Settings › Sprocket)`)
+      .map((i) => `${i.key}: no default workflow for ${repos[issues.indexOf(i)]?.name ?? i.projectKey} (Settings › Sprocket)`)
     void start(items, undefined, skipped)
   }
 
@@ -69,7 +74,7 @@ export function AgentsTabButton({
       onDrop={(e) => {
         e.preventDefault()
         setOver(false)
-        drop()
+        void drop()
       }}
       className={cn(
         'flex items-center gap-1.5 rounded px-2.5 py-1 text-xs font-medium text-muted-foreground transition-[background,box-shadow] duration-200',

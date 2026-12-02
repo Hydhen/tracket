@@ -24,6 +24,10 @@ export interface TicketMoves {
   move: (issues: IssueSummary[], target: Status) => void
   /** Opens the dialog that edits the fields of the tickets */
   edit: (issues: IssueSummary[]) => void
+  /** A message in the toast, with Undo when `revert` is given */
+  notify: (message: string, revert?: () => void, errors?: string[]) => void
+  /** What moving the ticket to `target` also does to its assignee (Settings › Status rules), in a few words */
+  assignHint: (issue: IssueSummary, target: Status) => string | null
 }
 
 const empty: ReadonlySet<string> = new Set()
@@ -39,6 +43,8 @@ export const TicketMovesContext = createContext<TicketMoves>({
   assign: () => {},
   move: () => {},
   edit: () => {},
+  notify: () => {},
+  assignHint: () => null,
 })
 
 export const useTicketMoves = () => useContext(TicketMovesContext)
