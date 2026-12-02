@@ -1,11 +1,12 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useRef, useState, type KeyboardEvent, type SyntheticEvent } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent, type SyntheticEvent } from 'react'
 import { Spinner } from '@/components/Spinner'
 import { Button } from '@/components/ui/button'
 import { api, type ApiError, type CommentSource, type User } from '@/lib/api'
 import { caretPosition } from '@/lib/caret'
 import { useDebounced } from '@/lib/useDebounced'
 import { cn } from '@/lib/utils'
+import { draftKey, useCommentDrafts } from './commentDrafts'
 import { mentionAt, withMentions, type Mention } from './mentions'
 import { usePastedImages } from './usePastedImages'
 
@@ -40,7 +41,15 @@ export function CommentEditor({
         {source.error ? (
           <>
             <p className="text-sm text-destructive">{source.error.message}</p>
-            <Button variant="ghost" size="sm" className="mt-2" onClick={onDone}>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="mt-2"
+              onClick={() => {
+                useCommentDrafts.getState().clear(draftKey(issueKey, commentId))
+                onDone()
+              }}
+            >
               Cancel
             </Button>
           </>
@@ -74,16 +83,32 @@ function CommentBox({
   const queryClient = useQueryClient()
   const field = useRef<HTMLTextAreaElement>(null)
   const images = usePastedImages(issueKey)
-  const [text, setText] = useState(initial?.text ?? '')
+  // What was typed before this box was last unmounted, if anything
+  const slot = draftKey(issueKey, commentId)
+  const [saved] = useState(() => useCommentDrafts.getState().drafts[slot])
+  const [text, setText] = useState(saved?.text ?? initial?.text ?? '')
   const [caret, setCaret] = useState(0)
   // Under the caret, in pixels from the corner of the text box
   const [anchor, setAnchor] = useState({ left: 0, top: 0 })
-  const [picked, setPicked] = useState<Mention[]>(initial?.mentions ?? [])
+  const [picked, setPicked] = useState<Mention[]>(saved?.picked ?? initial?.mentions ?? [])
   const [active, setActive] = useState(0)
   // Where the `@` of the list the user closed with Esc is: it stays closed until they type another one
   const [closedAt, setClosedAt] = useState<number | null>(null)
   const filled = text.trim().length > 0
   const changed = text !== (initial?.text ?? '')
+
+  // Keep the draft out of the box, so it survives the box being unmounted
+  useEffect(() => {
+    const drafts = useCommentDrafts.getState()
+    if (changed) drafts.set(slot, { text, picked })
+    else drafts.clear(slot)
+  }, [slot, changed, text, picked])
+
+  // The box is done with its text: posted, or given up
+  const finish = () => {
+    useCommentDrafts.getState().clear(slot)
+    onDone()
+  }
 
   const token = mentionAt(text, caret)
   const listed = token !== null && token.start !== closedAt
@@ -112,7 +137,7 @@ function CommentBox({
         queryClient.invalidateQueries({ queryKey: ['issues'] }),
       ])
     },
-    onSuccess: onDone,
+    onSuccess: finish,
   })
 
   const canPost = filled && changed && !post.isPending
@@ -159,7 +184,7 @@ function CommentBox({
         setClosedAt(token.start)
       } else if (!changed && !post.isPending) {
         e.preventDefault()
-        onDone()
+        finish()
       }
     }
   }
@@ -245,7 +270,7 @@ function CommentBox({
         <Button size="sm" onClick={() => post.mutate()} disabled={!canPost}>
           {post.isPending ? <Spinner /> : commentId === undefined ? 'Comment' : 'Save'}
         </Button>
-        <Button variant="ghost" size="sm" onClick={onDone} disabled={post.isPending}>
+        <Button variant="ghost" size="sm" onClick={finish} disabled={post.isPending}>
           Cancel
         </Button>
         <span className="ml-auto text-xs text-muted-foreground">

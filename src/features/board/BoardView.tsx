@@ -33,7 +33,10 @@ const ASSIGNEES: { id: AssigneeFilter; label: string }[] = [
 const SELECT =
   'h-7 min-w-0 max-w-56 truncate rounded-md border bg-background px-2 text-xs text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring/50'
 
-const scopeValue = (s: BoardSource & { kind: 'board' }) => String(s.scope)
+/** From this width of the board on, the toolbar's items fit on one line (give or take the length of the names) */
+const WIDE_ONLY_HIDDEN = '@min-[56rem]:hidden'
+
+const scopeValue =(s: BoardSource & { kind: 'board' }) => String(s.scope)
 
 function Avatar({ person }: { person: Person }) {
   return person.avatarUrl ? (
@@ -324,7 +327,8 @@ export function BoardView({
   }
 
   return (
-    <div data-part="board" className="flex h-full min-w-0 flex-col">
+    // A container, so the toolbar goes by the width of the board (a ticket open beside it narrows it), not the window's
+    <div data-part="board" className="@container flex h-full min-w-0 flex-col">
       <div className="flex flex-wrap items-center gap-2 border-b px-4 py-2">
         <SourcePicker
           options={options}
@@ -360,7 +364,20 @@ export function BoardView({
           </select>
         )}
 
-        <div role="tablist" aria-label="Who has the tickets" className="flex rounded-md bg-muted p-0.5">
+        {/* Too narrow for the three buttons to share the line with the rest: one select instead */}
+        <select
+          aria-label="Who has the tickets"
+          value={prefs.assignee}
+          onChange={(e) => setPrefs({ assignee: e.target.value as AssigneeFilter })}
+          className={cn(SELECT, WIDE_ONLY_HIDDEN)}
+        >
+          {ASSIGNEES.map((a) => (
+            <option key={a.id} value={a.id}>
+              {a.label}
+            </option>
+          ))}
+        </select>
+        <div role="tablist" aria-label="Who has the tickets" className="hidden rounded-md bg-muted p-0.5 @min-[56rem]:flex">
           {ASSIGNEES.map((a) => (
             <button
               key={a.id}
