@@ -1,5 +1,17 @@
 # tracket
 
+## 0.9.0
+
+### Minor Changes
+
+- [#22](https://github.com/Hydhen/tracket/pull/22) [`bbcf513`](https://github.com/Hydhen/tracket/commit/bbcf5138b1e51789bd3e48363c58c1860e93393d) Thanks [@LucMenard](https://github.com/LucMenard)! - Tracket can work with Sprocket, a companion app that runs Claude agent workflows on tickets. Sign in to it in Settings > Sprocket: a ticket then gets an Agents button to start a workflow in its worktree, and an Agents section that follows the run (its steps, the agents at work, the notes they leave each other on the run's board, where you can post too) and lets you approve or reject what its agents ask, retry or stop it, or open it in Sprocket. The sidebar gets an Agents tab with your tickets an agent works on, and each row says when an agent needs you. Dragging tickets offers Hand to agents: start a workflow on each of them, ask an agent in words, or approve, retry or stop their runs; dropping them on the Agents tab starts each project's default workflow. A Windows notification tells you when an agent needs you, and comments posted by a workflow are marked via Sprocket. Nothing changes until you sign in.
+
+### Patch Changes
+
+- [`e28d111`](https://github.com/Hydhen/tracket/commit/e28d111187abb9fb7c4b42f1eef888da89bddf2e) Thanks [@Hydhen](https://github.com/Hydhen)! - On the board, the Unassigned, Anyone and Mine filter becomes a drop-down list when the board is too narrow for the toolbar to fit on one line.
+
+- [`ebb6d51`](https://github.com/Hydhen/tracket/commit/ebb6d518ea7eb1b2a88384c4aecf9a64b66ce077) Thanks [@Hydhen](https://github.com/Hydhen)! - What you are typing in a comment is no longer lost when the ticket refreshes in the background: the comment box stays where it is, and gets its text back if it was ever closed under you.
+
 ## 0.8.0
 
 ### Minor Changes
