@@ -138,7 +138,12 @@ export function useTicketRuns(key: string, enabled: boolean) {
     queryKey: ['sprocket-runs', key],
     queryFn: () => api.sprocketRuns(key),
     enabled,
-    refetchInterval: (query) => ((query.state.data ?? []).some(active) ? 4_000 : 60_000),
+    refetchInterval: (query) => {
+      const runs = query.state.data ?? []
+      // A decision held for undo is applied within seconds: look more often until it has been
+      if (runs.some((r) => r.approvals.some((a) => a.held))) return 1_500
+      return runs.some(active) ? 4_000 : 60_000
+    },
   })
 }
 
