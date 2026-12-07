@@ -301,6 +301,28 @@ export interface SprocketStep {
   team?: { members: string[]; lead: string } | null
 }
 
+/** What waits for someone in a run: a step to approve, or a tool call an agent asks to make */
+export interface SprocketApproval {
+  id: string
+  kind: 'gate' | 'tool'
+  jobId: string | null
+  summary: string
+  toolName: string | null
+  /** The tool call's arguments, as the agent wrote them (a tool ask only) */
+  input?: Record<string, unknown> | null
+  /** Decided and not yet applied: Sprocket tells the agent when `until` has passed, unless it is undone first. Older Sprocket versions: absent */
+  held?: { decision: 'approve' | 'reject'; by: string; until: string } | null
+}
+
+/** A step's conversation with its agent, as Sprocket numbers it. Older Sprocket versions don't have it. */
+export interface SprocketTranscript {
+  jobId: string
+  /** `agent` said it, `tool` is one line for a tool it used, `you` is what was written to it */
+  lines: { seq: number; at: string | null; role: 'agent' | 'tool' | 'you'; text: string }[]
+  /** `waiting` is waiting for a decision on a tool ask: the agent reads nothing until it is made */
+  working: 'working' | 'waiting' | 'idle'
+}
+
 /** A run as Sprocket describes it; only what the ticket view shows */
 export interface SprocketRun {
   id: string
@@ -318,7 +340,7 @@ export interface SprocketRun {
    */
   jobs: { id: string; stepId: string; kind?: string; state: SprocketJobState; attempt: number; scope?: string; superseded?: boolean }[]
   /** Pending only */
-  approvals: { id: string; kind: 'gate' | 'tool'; jobId: string | null; summary: string; toolName: string | null }[]
+  approvals: SprocketApproval[]
   /** Whether its workflow has a board (older Sprocket versions: absent) */
   board?: boolean
   /** The run's board, oldest first: notes by its agents (with their agent type) and by people */
@@ -500,8 +522,12 @@ export const api = {
   sprocketRetryJob: (jobId: string) => call<void>('sprocket_retry_job', { jobId }),
   /** Brings Sprocket's window up on the run */
   sprocketShowRun: (runId: string) => call<void>('sprocket_show_run', { runId }),
-  sprocketDecide: (id: string, approve: boolean, by: string, reason?: string) =>
-    call<void>('sprocket_decide', { id, approve, by, reason: reason || null }),
+  /** `always` remembers an approved tool call for the workflow; `undoSeconds` holds the decision so `sprocketUndo` can take it back */
+  sprocketDecide: (id: string, approve: boolean, by: string, reason?: string, options?: { always?: boolean; undoSeconds?: number }) =>
+    call<void>('sprocket_decide', { id, approve, by, reason: reason || null, always: options?.always ?? null, undoSeconds: options?.undoSeconds ?? null }),
+  sprocketUndo: (id: string, by: string) => call<void>('sprocket_undo', { id, by }),
+  sprocketSay: (jobId: string, text: string, by: string) => call<void>('sprocket_say', { jobId, text, by }),
+  sprocketTranscript: (jobId: string) => call<SprocketTranscript>('sprocket_transcript', { jobId, after: null }),
   sprocketAsk: (ask: { agentType: string; folder: string; context: string; question: string; askedBy: string }) =>
     call<SprocketQuestion>('sprocket_ask', { ask }),
   sprocketQuestion: (id: string) => call<SprocketQuestion>('sprocket_question', { id }),
