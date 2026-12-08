@@ -1,11 +1,12 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { ExternalLink } from 'lucide-react'
+import { ChevronRight, ExternalLink } from 'lucide-react'
 import { Fragment, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useSession } from '@/features/auth/useSession'
 import { api, type ApiError, type IssueSummary, type SprocketJobState, type SprocketRun, type SprocketStep } from '@/lib/api'
 import { timeAgo } from '@/lib/dates'
+import { cn } from '@/lib/utils'
 import { AgentsMenu } from './AgentsMenu'
 import { RunBoard } from './RunBoard'
 import { useTicketRuns } from './useSprocket'
@@ -195,34 +196,86 @@ function Waiting({ run, approval }: { run: SprocketRun; approval: SprocketRun['a
   )
 }
 
+/** Where the run stands: Running, Needs you, Passed…, or Not running when the ticket has none */
+function RunPill({ state, className }: { state: SprocketRun['state'] | 'none'; className?: string }) {
+  const [label, background, color] =
+    state === 'none' ? (['Not running', 'var(--muted)', 'var(--muted-foreground)'] as const) : RUN_PILL[state]
+  return (
+    <span
+      className={cn('shrink-0 rounded px-1.5 py-0.5 text-[11px] font-medium uppercase', className)}
+      style={{ background, color }}
+    >
+      {label}
+    </span>
+  )
+}
+
 /**
  * Agents · Sprocket: the ticket's latest run, its steps and what waits for you, as Sprocket reports them.
- * Shown when signed in to Sprocket (Settings › Sprocket).
+ * Shown when signed in to Sprocket (Settings › Sprocket). Folded until opened, with where the run stands on the row.
  */
 export function AgentsSection({ issue, worktreeFolder }: { issue: IssueSummary; worktreeFolder: () => Promise<string> }) {
   const runs = useTicketRuns(issue.key, true)
   const run = runs.data?.[0]
   const [openError, setOpenError] = useState<string | null>(null)
+  const [open, setOpen] = useState(false)
+  // Folded with nothing shown under its row: the row then has no room to leave below it
+  const folded = !open && !runs.error && !openError
+  const title = (
+    <h2
+      id="agents-heading"
+      className="text-xs font-medium uppercase tracking-wide text-muted-foreground transition-colors group-hover/fold:text-foreground"
+    >
+      Agents
+    </h2>
+  )
 
   return (
-    <section aria-labelledby="agents-heading" className="mt-8">
-      <div className="mb-2 flex items-center gap-2">
-        <h2 id="agents-heading" className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-          Agents
-        </h2>
+    // `data-folded` tells the section after it to come closer (see DevelopmentSection)
+    <section aria-labelledby="agents-heading" data-folded={folded || undefined} className="mt-8">
+      {/* The whole row opens and closes the section; the button in it is how the keyboard gets there */}
+      <div className={cn('group/fold flex min-h-6 cursor-pointer items-center gap-2', !folded && 'mb-2')} onClick={() => setOpen((o) => !o)}>
+        <button type="button" aria-expanded={open} className="-ml-1 flex items-center gap-1 rounded">
+          <ChevronRight
+            className={cn('size-4 text-muted-foreground transition-[transform,color] group-hover/fold:text-foreground', open && 'rotate-90')}
+          />
+          {title}
+        </button>
         <span className="text-xs text-muted-foreground">· Sprocket</span>
-        {run && (
-          <span className="ml-auto flex items-center gap-2 text-xs text-muted-foreground">
-            {runs.data && runs.data.length > 1 && `${runs.data.length} runs ·`}
-            <button
-              type="button"
-              title="Show this run in Sprocket"
-              className="flex items-center gap-1 font-medium text-(--sp-accent) hover:underline"
-              onClick={() => void api.sprocketShowRun(run.id).then(() => setOpenError(null), (e: ApiError) => setOpenError(e.message))}
-            >
-              Open run #{run.number}
-              <ExternalLink className="size-3" />
-            </button>
+        {runs.data && (
+          <span className="ml-auto flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
+            {/* Folded: where the run stands, and each of its stages as a dot */}
+            {!open && run && (
+              <ol aria-label="Run steps" className="flex items-center gap-1.5">
+                {run.steps.flatMap(stageSteps).map((step) => {
+                  const state = stepState(run, step.id)
+                  return (
+                    <li key={step.id} title={`${step.id}: ${STATE_LABEL[state]}`} className="flex">
+                      <Dot state={state} />
+                    </li>
+                  )
+                })}
+              </ol>
+            )}
+            {!open && <RunPill state={run?.state ?? 'none'} />}
+            {run && (
+              <span className="flex shrink-0 items-center gap-2">
+                {runs.data.length > 1 && `${runs.data.length} runs ·`}
+                <button
+                  type="button"
+                  title="Show this run in Sprocket"
+                  className="flex items-center gap-1 font-medium text-(--sp-accent) hover:underline"
+                  onClick={(e) => {
+                    // Opens the run in Sprocket, it doesn't fold the section
+                    e.stopPropagation()
+                    void api.sprocketShowRun(run.id).then(() => setOpenError(null), (err: ApiError) => setOpenError(err.message))
+                  }}
+                >
+                  Open run #{run.number}
+                  <ExternalLink className="size-3" />
+                </button>
+              </span>
+            )}
           </span>
         )}
       </div>
@@ -230,26 +283,21 @@ export function AgentsSection({ issue, worktreeFolder }: { issue: IssueSummary; 
       {runs.error && <p className="text-sm text-destructive">{runs.error.message}</p>}
       {openError && <p className="mb-2 text-xs text-destructive">Couldn't open the run in Sprocket: {openError}</p>}
 
-      {runs.data && !run && (
+      {open && runs.data && !run && (
         <div className="flex flex-wrap items-center gap-2.5 rounded-[10px] border border-dashed px-3.5 py-3 text-[13px] text-muted-foreground">
           <span className="flex-[1_1_260px]">No agent is working on this ticket. Start a workflow and follow it here.</span>
           <AgentsMenu issue={issue} worktreeFolder={worktreeFolder} trigger="section" />
         </div>
       )}
 
-      {run && (
+      {run && open && (
         <div className="overflow-hidden rounded-[10px] border bg-card">
           <div className="flex flex-wrap items-center gap-2 px-3.5 pt-3">
             <span className="text-sm font-medium">{run.workflowName}</span>
             <span className="text-xs text-muted-foreground">
               started by {run.startedBy} · {timeAgo(run.startedAt)}
             </span>
-            <span
-              className="ml-auto rounded px-1.5 py-0.5 text-[11px] font-medium uppercase"
-              style={{ background: RUN_PILL[run.state][1], color: RUN_PILL[run.state][2] }}
-            >
-              {RUN_PILL[run.state][0]}
-            </span>
+            <RunPill state={run.state} className="ml-auto" />
           </div>
           {run.request && (
             <p className="px-3.5 pt-1.5 text-xs text-muted-foreground">

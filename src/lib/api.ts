@@ -236,6 +236,36 @@ export interface IssueDetail {
   comments: Comment[]
 }
 
+/** What a tool connected to Jira (GitLab, GitHub…) reports for a ticket: its development panel */
+export interface PullRequest {
+  /** Its number in the tool, e.g. `#12` */
+  id: string
+  title: string
+  state: 'open' | 'merged' | 'declined' | 'draft' | 'unknown'
+  url: string | null
+  sourceBranch: string | null
+  destinationBranch: string | null
+  author: string | null
+  /** ISO 8601 */
+  updated: string | null
+  repository: string | null
+  provider: string
+}
+
+export interface DevBranch {
+  name: string
+  url: string | null
+  repository: string | null
+  /** Where the tool starts a pull request from this branch */
+  createPullRequestUrl: string | null
+  provider: string
+}
+
+export interface Development {
+  pullRequests: PullRequest[]
+  branches: DevBranch[]
+}
+
 export type ApiErrorKind =
   | 'invalidSite'
   | 'invalidCredentials'
@@ -372,6 +402,8 @@ export const api = {
   getBoardIssues: (boardId: number, scope: BoardScope, jql?: string) =>
     call<IssueList>('get_board_issues', { boardId, scope, jql }),
   getIssue: (key: string) => call<IssueDetail>('get_issue', { key }),
+  /** The branches and pull requests of the ticket's development panel, by the ticket's numeric id */
+  getDevelopment: (issueId: string) => call<Development>('get_development', { issueId }),
   /** The description as Jira wiki markup, for editing */
   getDescriptionSource: (key: string) => call<string>('get_description_source', { key }),
   getTransitions: (key: string) => call<Transition[]>('get_transitions', { key }),
