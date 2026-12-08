@@ -54,6 +54,7 @@ import { JiraFieldValue } from './JiraFieldValue'
 import { TimeTracker } from '@/features/timer/TimeTracker'
 import { AgentsMenu } from '@/features/sprocket/AgentsMenu'
 import { AgentsSection } from '@/features/sprocket/AgentsSection'
+import { DevelopmentSection } from '@/features/development/DevelopmentSection'
 import { isFromSprocket, useSprocketPrefs, useSprocketReady } from '@/features/sprocket/useSprocket'
 import { ticketWorktree } from '@/features/sprocket/worktree'
 import { StatusMenu } from '@/features/transitions/StatusMenu'
@@ -64,7 +65,7 @@ import { TicketActionsContext } from './ticketActions'
 import { useIssueDetail } from './useIssueDetail'
 
 /** What is kept of one ticket: reloaded by the refresh button */
-const TICKET_QUERIES = ['issue', 'field-values', 'routing-values', 'transitions', 'edit-meta', 'children']
+const TICKET_QUERIES = ['issue', 'development', 'field-values', 'routing-values', 'transitions', 'edit-meta', 'children']
 /** The lists the ticket's own fields (status, priority, summary…) are read from */
 const LIST_QUERIES = ['issues', 'search', 'tree-roots', 'children', BOARD_ISSUES]
 
@@ -547,6 +548,8 @@ export function IssueDetail({
         <TimeTracker issueKey={issue.key} />
 
         {sprocketReady && sprocketPrefs.section && <AgentsSection issue={issue} worktreeFolder={worktreeFolder} />}
+
+        <DevelopmentSection issueKey={issue.key} issueId={issue.id} />
 
         {isPending && (
           <div className="mt-8 flex justify-center">

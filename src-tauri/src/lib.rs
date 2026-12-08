@@ -4,6 +4,7 @@ mod badge;
 mod board;
 mod comment;
 mod detail;
+mod development;
 mod edit;
 mod error;
 mod fields;
@@ -65,6 +66,7 @@ pub fn run() {
             board::get_board_sprints,
             board::get_board_issues,
             detail::get_issue,
+            development::get_development,
             edit::get_description_source,
             edit::update_description,
             attachment::upload_attachment,
