@@ -364,8 +364,9 @@ export function IssueDetail({
         */}
         <div
           className={cn(
-            // 45px, border included: the height of the search bar of the sidebar, so that their bottom borders line up
-            'sticky top-0 z-10 -mx-6 box-border flex h-[45px] items-center bg-background px-6',
+            // 45px, border included: the height of the search bar of the sidebar, so that their bottom borders line up.
+            // Above the timer's row (z-10, below it in the page): what opens from the header, the agents menu, drops over it
+            'sticky top-0 z-20 -mx-6 box-border flex h-[45px] items-center bg-background px-6',
             titleScrolled && 'border-b shadow-sm',
           )}
         >
