@@ -279,7 +279,9 @@ pub async fn sprocket_start_run(http: tauri::State<'_, reqwest::Client>, run: St
     send(&http, &connection()?, Method::POST, "/v1/runs", Some(body)).await
 }
 
-/// Approves or rejects a step or a tool call that waits for someone.
+/// Approves or rejects a step or a tool call that waits for someone. `always` remembers an approved tool call for
+/// this workflow's step (Sprocket decides what it matches); `undo_seconds` holds the decision that long, so Undo
+/// can take it back (an older Sprocket ignores both and decides at once).
 #[tauri::command]
 pub async fn sprocket_decide(
     http: tauri::State<'_, reqwest::Client>,
@@ -287,10 +289,96 @@ pub async fn sprocket_decide(
     approve: bool,
     reason: Option<String>,
     by: String,
+    always: Option<bool>,
+    undo_seconds: Option<u32>,
 ) -> Result<()> {
     valid_id(&id, "approval")?;
-    let body = json!({ "decision": if approve { "approve" } else { "reject" }, "reason": reason, "by": by });
+    let mut body = json!({ "decision": if approve { "approve" } else { "reject" }, "reason": reason, "by": by });
+    if always == Some(true) {
+        body["scope"] = json!("always");
+    }
+    if let Some(seconds) = undo_seconds {
+        body["undoSeconds"] = json!(seconds);
+    }
     send(&http, &connection()?, Method::POST, &format!("/v1/approvals/{id}"), Some(body)).await.map(drop)
+}
+
+/// Takes back a decision that is still held (see `sprocket_decide`).
+#[tauri::command]
+pub async fn sprocket_undo(http: tauri::State<'_, reqwest::Client>, id: String, by: String) -> Result<()> {
+    valid_id(&id, "approval")?;
+    let query = Url::parse_with_params("http://x/", &[("by", by.as_str())]).map_err(|e| error(e.to_string()))?;
+    let path = format!("/v1/approvals/{id}/undo?{}", query.query().unwrap_or_default());
+    send(&http, &connection()?, Method::POST, &path, None).await.map(drop)
+}
+
+/// Writes to the agent of a step: it reads it at its next turn, or, once the step is over, answers in a chat of its
+/// own that doesn't move the run.
+#[tauri::command]
+pub async fn sprocket_say(http: tauri::State<'_, reqwest::Client>, job_id: String, text: String, by: String) -> Result<()> {
+    valid_id(&job_id, "step")?;
+    let body = json!({ "text": text, "by": by });
+    send(&http, &connection()?, Method::POST, &format!("/v1/jobs/{job_id}/say"), Some(body)).await.map(drop)
+}
+
+/// What a step's agent said and did, and what was written to it: `{lines: [{seq, at, role, text}], working}`.
+#[tauri::command]
+pub async fn sprocket_transcript(http: tauri::State<'_, reqwest::Client>, job_id: String, after: Option<i64>) -> Result<Value> {
+    valid_id(&job_id, "step")?;
+    let path = format!("/v1/jobs/{job_id}/transcript?after={}", after.unwrap_or(0).max(0));
+    send(&http, &connection()?, Method::GET, &path, None).await
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Ask {
+    /// The agent type that answers
+    agent_type: String,
+    /// The repository it may read
+    folder: String,
+    /// What the question is about
+    context: String,
+    question: String,
+    asked_by: String,
+}
+
+/// Asks one of Sprocket's agents a question, outside any run: it reads the folder and answers in words. Sends what is
+/// asked, its context and the folder.
+#[tauri::command]
+pub async fn sprocket_ask(http: tauri::State<'_, reqwest::Client>, ask: Ask) -> Result<Value> {
+    if ask.agent_type.is_empty() || !ask.agent_type.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') {
+        return Err(AppError::new("invalidQuery", "Invalid agent type"));
+    }
+    let body = json!({
+        "agentType": ask.agent_type,
+        "folder": ask.folder,
+        "context": ask.context,
+        "question": ask.question,
+        "askedBy": ask.asked_by,
+    });
+    send(&http, &connection()?, Method::POST, "/v1/questions", Some(body)).await
+}
+
+/// A question and its answers so far.
+#[tauri::command]
+pub async fn sprocket_question(http: tauri::State<'_, reqwest::Client>, id: String) -> Result<Value> {
+    valid_id(&id, "question")?;
+    send(&http, &connection()?, Method::GET, &format!("/v1/questions/{id}"), None).await
+}
+
+/// Asks more in the same session, once the last answer is in.
+#[tauri::command]
+pub async fn sprocket_follow_up(http: tauri::State<'_, reqwest::Client>, id: String, question: String) -> Result<Value> {
+    valid_id(&id, "question")?;
+    let body = json!({ "question": question });
+    send(&http, &connection()?, Method::POST, &format!("/v1/questions/{id}/follow-ups"), Some(body)).await
+}
+
+/// Stops the agent answering.
+#[tauri::command]
+pub async fn sprocket_cancel_question(http: tauri::State<'_, reqwest::Client>, id: String) -> Result<()> {
+    valid_id(&id, "question")?;
+    send(&http, &connection()?, Method::POST, &format!("/v1/questions/{id}/cancel"), None).await.map(drop)
 }
 
 /// Posts a note on a run's board, for its agents (`to`: a step or an agent type; everyone when none).

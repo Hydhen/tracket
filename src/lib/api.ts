@@ -331,6 +331,28 @@ export interface SprocketStep {
   team?: { members: string[]; lead: string } | null
 }
 
+/** What waits for someone in a run: a step to approve, or a tool call an agent asks to make */
+export interface SprocketApproval {
+  id: string
+  kind: 'gate' | 'tool'
+  jobId: string | null
+  summary: string
+  toolName: string | null
+  /** The tool call's arguments, as the agent wrote them (a tool ask only) */
+  input?: Record<string, unknown> | null
+  /** Decided and not yet applied: Sprocket tells the agent when `until` has passed, unless it is undone first. Older Sprocket versions: absent */
+  held?: { decision: 'approve' | 'reject'; by: string; until: string } | null
+}
+
+/** A step's conversation with its agent, as Sprocket numbers it. Older Sprocket versions don't have it. */
+export interface SprocketTranscript {
+  jobId: string
+  /** `agent` said it, `tool` is one line for a tool it used, `you` is what was written to it */
+  lines: { seq: number; at: string | null; role: 'agent' | 'tool' | 'you'; text: string }[]
+  /** `waiting` is waiting for a decision on a tool ask: the agent reads nothing until it is made */
+  working: 'working' | 'waiting' | 'idle'
+}
+
 /** A run as Sprocket describes it; only what the ticket view shows */
 export interface SprocketRun {
   id: string
@@ -348,11 +370,60 @@ export interface SprocketRun {
    */
   jobs: { id: string; stepId: string; kind?: string; state: SprocketJobState; attempt: number; scope?: string; superseded?: boolean }[]
   /** Pending only */
-  approvals: { id: string; kind: 'gate' | 'tool'; jobId: string | null; summary: string; toolName: string | null }[]
+  approvals: SprocketApproval[]
   /** Whether its workflow has a board (older Sprocket versions: absent) */
   board?: boolean
   /** The run's board, oldest first: notes by its agents (with their agent type) and by people */
   notes?: { id: number; at: string; author: string; agent: string | null; to: string | null; body: string }[]
+}
+
+/** A status of the site's workflows, once per name */
+export interface StatusOption {
+  name: string
+  category: 'new' | 'indeterminate' | 'done' | string
+}
+
+/** A Jira filter the user starred */
+export interface SavedFilter {
+  name: string
+  jql: string
+}
+
+/** A type of ticket that can be created in a project */
+export interface CreateType {
+  id: string
+  name: string
+  subtask: boolean
+  iconUrl: string | null
+}
+
+export interface NewIssue {
+  projectKey: string
+  issueTypeId: string
+  summary: string
+  /** Wiki markup */
+  description?: string
+  /** A priority's name */
+  priority?: string | null
+  labels?: string[]
+  /** For a sub-task */
+  parentKey?: string | null
+}
+
+export interface CreatedIssue {
+  key: string
+  url: string
+  /** Filled in, but not on the project's create screen: left out */
+  dropped: string[]
+}
+
+/** A question to one of Sprocket's agents, outside any run */
+export interface SprocketQuestion {
+  id: string
+  /** `running`, `done` (its last turn is answered), `failed`, `stopped` or `interrupted` */
+  state: string
+  turns: { question: string; answer: string | null; at: string }[]
+  error: string | null
 }
 
 export class ApiError extends Error {
@@ -396,6 +467,18 @@ export const api = {
   /** Jira Software boards (none on a site without it) */
   listBoards: () => call<Board[]>('list_boards'),
   listProjects: () => call<Project[]>('list_projects'),
+  listStatuses: () => call<StatusOption[]>('list_statuses'),
+  /** The Jira filters the user starred */
+  listFilters: () => call<SavedFilter[]>('list_filters'),
+  getCreateTypes: (projectKey: string) => call<CreateType[]>('get_create_types', { projectKey }),
+  /** The priorities the create screen of that type of ticket offers; empty when it has no priority */
+  getCreatePriorities: (projectKey: string, issueTypeId: string) =>
+    call<string[]>('get_create_priorities', { projectKey, issueTypeId }),
+  createIssue: (issue: NewIssue) => call<CreatedIssue>('create_issue', { issue }),
+  /** One ticket, read directly (a ticket just created isn't found by search yet) */
+  getIssueSummary: (key: string) => call<IssueSummary>('get_issue_summary', { key }),
+  /** "relates to" */
+  linkIssues: (from: string, to: string) => call<void>('link_issues', { from, to }),
   getBoardColumns: (boardId: number) => call<BoardColumn[]>('get_board_columns', { boardId }),
   /** Active and planned sprints; empty for a kanban board */
   getBoardSprints: (boardId: number) => call<Sprint[]>('get_board_sprints', { boardId }),
@@ -471,8 +554,17 @@ export const api = {
   sprocketRetryJob: (jobId: string) => call<void>('sprocket_retry_job', { jobId }),
   /** Brings Sprocket's window up on the run */
   sprocketShowRun: (runId: string) => call<void>('sprocket_show_run', { runId }),
-  sprocketDecide: (id: string, approve: boolean, by: string, reason?: string) =>
-    call<void>('sprocket_decide', { id, approve, by, reason: reason || null }),
+  /** `always` remembers an approved tool call for the workflow; `undoSeconds` holds the decision so `sprocketUndo` can take it back */
+  sprocketDecide: (id: string, approve: boolean, by: string, reason?: string, options?: { always?: boolean; undoSeconds?: number }) =>
+    call<void>('sprocket_decide', { id, approve, by, reason: reason || null, always: options?.always ?? null, undoSeconds: options?.undoSeconds ?? null }),
+  sprocketUndo: (id: string, by: string) => call<void>('sprocket_undo', { id, by }),
+  sprocketSay: (jobId: string, text: string, by: string) => call<void>('sprocket_say', { jobId, text, by }),
+  sprocketTranscript: (jobId: string) => call<SprocketTranscript>('sprocket_transcript', { jobId, after: null }),
+  sprocketAsk: (ask: { agentType: string; folder: string; context: string; question: string; askedBy: string }) =>
+    call<SprocketQuestion>('sprocket_ask', { ask }),
+  sprocketQuestion: (id: string) => call<SprocketQuestion>('sprocket_question', { id }),
+  sprocketFollowUp: (id: string, question: string) => call<SprocketQuestion>('sprocket_follow_up', { id, question }),
+  sprocketCancelQuestion: (id: string) => call<void>('sprocket_cancel_question', { id }),
   sprocketPostNote: (runId: string, body: string, by: string, to?: string) =>
     call<void>('sprocket_post_note', { runId, body, by, to: to || null }),
 }

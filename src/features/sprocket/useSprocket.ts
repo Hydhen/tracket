@@ -1,4 +1,5 @@
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useEffect } from 'react'
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { api, type ApiError, type IssueSummary, type SprocketRun, type SprocketSession, type SprocketTicket, type SprocketWorkflow } from '@/lib/api'
@@ -14,7 +15,7 @@ export function useSprocketSession() {
   })
 }
 
-type Toggle = 'section' | 'button' | 'tab' | 'notify'
+type Toggle = 'section' | 'button' | 'tab' | 'notify' | 'draft'
 
 interface SprocketPrefs {
   /** The run, its stages and approvals, under the ticket's fields */
@@ -25,10 +26,18 @@ interface SprocketPrefs {
   tab: boolean
   /** A Windows notification when an agent needs you (an approval) or a run fails */
   notify: boolean
-  /** The workflow pre-selected for a Jira project's tickets, by project key */
+  /** "Draft with Sprocket" in the New ticket dialog */
+  draft: boolean
+  /** The agent type that drafts new tickets */
+  draftAgent: string
+  /** The workflow pre-selected for a Jira project's tickets, by project key: when their repository has none */
   defaults: Record<string, string>
+  /** The workflow pre-selected for the tickets of a repository (a Quick start project), by its id */
+  repoDefaults: Record<string, string>
   set: (prefs: Partial<Record<Toggle, boolean>>) => void
   setDefault: (project: string, workflow: string | null) => void
+  setRepoDefault: (repo: string, workflow: string | null) => void
+  setDraftAgent: (agent: string) => void
 }
 
 export const useSprocketPrefs = create<SprocketPrefs>()(
@@ -38,8 +47,19 @@ export const useSprocketPrefs = create<SprocketPrefs>()(
       button: true,
       tab: true,
       notify: true,
+      draft: true,
+      draftAgent: 'planner',
       defaults: {},
+      repoDefaults: {},
       set: (prefs) => set(prefs),
+      setRepoDefault: (repo, workflow) =>
+        set((s) => {
+          const repoDefaults = { ...s.repoDefaults }
+          if (workflow) repoDefaults[repo] = workflow
+          else delete repoDefaults[repo]
+          return { repoDefaults }
+        }),
+      setDraftAgent: (draftAgent) => set({ draftAgent: draftAgent.trim() }),
       setDefault: (project, workflow) =>
         set((s) => {
           const defaults = { ...s.defaults }
@@ -52,7 +72,16 @@ export const useSprocketPrefs = create<SprocketPrefs>()(
       name: 'tracket-sprocket',
       storage: persistStorage,
       version: 1,
-      partialize: ({ section, button, tab, notify, defaults }) => ({ section, button, tab, notify, defaults }),
+      partialize: ({ section, button, tab, notify, draft, draftAgent, defaults, repoDefaults }) => ({
+        section,
+        button,
+        tab,
+        notify,
+        draft,
+        draftAgent,
+        defaults,
+        repoDefaults,
+      }),
     },
   ),
 )
@@ -80,9 +109,25 @@ export function splitWorkflows(workflows: SprocketWorkflow[] | undefined) {
 }
 
 /** The project's default workflow, while Sprocket still offers it. */
-export function defaultWorkflow(workflows: SprocketWorkflow[] | undefined, defaults: Record<string, string>, project: string) {
-  const id = defaults[project]
-  return id ? (workflows ?? []).find((w) => w.id === id && !w.forRequests) : undefined
+/**
+ * The default workflow for a ticket, while Sprocket still offers it: its repository's (a Quick start project, when the
+ * ticket has one with a default), else its Jira project's.
+ */
+export function defaultWorkflow(
+  workflows: SprocketWorkflow[] | undefined,
+  prefs: Pick<SprocketPrefs, 'defaults' | 'repoDefaults'>,
+  project: string,
+  repo?: string,
+) {
+  const offered = (id: string | undefined) => (id ? (workflows ?? []).find((w) => w.id === id && !w.forRequests) : undefined)
+  return offered(repo ? prefs.repoDefaults[repo] : undefined) ?? offered(prefs.defaults[project])
+}
+
+/** What `defaultWorkflow` reads */
+export const useDefaultsPrefs = () => {
+  const defaults = useSprocketPrefs((s) => s.defaults)
+  const repoDefaults = useSprocketPrefs((s) => s.repoDefaults)
+  return { defaults, repoDefaults }
 }
 
 const active = (run: SprocketRun) => run.state === 'running' || run.state === 'waiting'
@@ -93,7 +138,12 @@ export function useTicketRuns(key: string, enabled: boolean) {
     queryKey: ['sprocket-runs', key],
     queryFn: () => api.sprocketRuns(key),
     enabled,
-    refetchInterval: (query) => ((query.state.data ?? []).some(active) ? 4_000 : 60_000),
+    refetchInterval: (query) => {
+      const runs = query.state.data ?? []
+      // A decision held for undo is applied within seconds: look more often until it has been
+      if (runs.some((r) => r.approvals.some((a) => a.held))) return 1_500
+      return runs.some(active) ? 4_000 : 60_000
+    },
   })
 }
 
@@ -110,8 +160,15 @@ export function useSprocketTickets() {
     refetchInterval: (q) => ((q.state.data ?? []).some((t) => t.state === 'running' || t.state === 'waiting') ? 8_000 : 30_000),
     retry: false,
   })
+  // Sprocket stopped answering: its last answer is no longer true, and the connection is checked again now rather
+  // than at the next minute, so every Agents part goes away together
+  const queryClient = useQueryClient()
+  const failed = ready && query.isError
+  useEffect(() => {
+    if (failed) void queryClient.invalidateQueries({ queryKey: ['sprocket-session'] })
+  }, [failed, queryClient])
   const byKey = new Map<string, SprocketTicket>()
-  if (ready) for (const t of query.data ?? []) byKey.set(t.ticketKey, t)
+  if (ready && !failed) for (const t of query.data ?? []) byKey.set(t.ticketKey, t)
   return { byKey, loaded: ready && query.isSuccess }
 }
 

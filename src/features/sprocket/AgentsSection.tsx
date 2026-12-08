@@ -1,12 +1,13 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { ChevronRight, ExternalLink } from 'lucide-react'
-import { Fragment, useState } from 'react'
+import { Fragment, useEffect, useState, type ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useSession } from '@/features/auth/useSession'
 import { api, type ApiError, type IssueSummary, type SprocketJobState, type SprocketRun, type SprocketStep } from '@/lib/api'
 import { timeAgo } from '@/lib/dates'
 import { cn } from '@/lib/utils'
+import { AgentChat } from './AgentChat'
 import { AgentsMenu } from './AgentsMenu'
 import { RunBoard } from './RunBoard'
 import { useTicketRuns } from './useSprocket'
@@ -145,55 +146,150 @@ const workers = (run: SprocketRun) =>
     s.team ? s.team.members.map((m) => ({ key: `${s.id}~${m}`, agent: m, stepId: `${s.id}~${m}` })) : s.agent ? [{ key: s.id, agent: s.agent, stepId: s.id }] : [],
   )
 
-/** A step or tool call waiting for someone, with Approve and Reject… (which asks for a reason first). */
-function Waiting({ run, approval }: { run: SprocketRun; approval: SprocketRun['approvals'][number] }) {
+/** How long Undo is offered after Allow, Deny, Approve or Reject; Sprocket holds the decision that long. */
+const UNDO_SECONDS = 8
+
+/** The tool call an agent asks to make, in a line: its command, file, pattern or address, else Sprocket's summary. */
+function askedFor(approval: SprocketRun['approvals'][number]): string {
+  const input = approval.input
+  for (const key of ['command', 'file_path', 'pattern', 'url', 'query', 'description']) {
+    const value = input?.[key]
+    if (typeof value === 'string' && value.trim()) return value.trim()
+  }
+  return approval.summary
+}
+
+/**
+ * What was decided, until Sprocket tells the agent: counts down the seconds in which Undo works. Only shown while the
+ * decision is held, so it starts counting when it appears.
+ */
+function HeldNote({ until, said, who, pending, onUndo }: { until: string; said: ReactNode; who: string; pending: boolean; onUndo: () => void }) {
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 500)
+    return () => clearInterval(timer)
+  }, [])
+  const left = Math.max(0, Math.ceil((Date.parse(until) - now) / 1000))
+  return (
+    <div className="flex items-center gap-2 text-[13px]">
+      <span className="min-w-0 flex-1 font-medium">
+        {said}
+        <span className="font-normal text-muted-foreground"> · {who} hears of it in {left} s</span>
+      </span>
+      <Button size="sm" variant="ghost" disabled={pending} onClick={onUndo}>
+        Undo
+      </Button>
+    </div>
+  )
+}
+
+/**
+ * A step or tool call waiting for someone. A tool ask offers Allow once, Always allow in this workflow and Deny; a step
+ * Approve and Reject… (which asks for a reason first). A decision is held a few seconds, with Undo, before the agent
+ * hears of it. "Ask" opens the conversation with the agent that is asking.
+ */
+function Waiting({ run, approval, onAsk }: { run: SprocketRun; approval: SprocketRun['approvals'][number]; onAsk: (stepId: string) => void }) {
   const queryClient = useQueryClient()
   const me = useSession().data?.displayName ?? 'Tracket'
   const [rejecting, setRejecting] = useState(false)
   const [reason, setReason] = useState('')
-  const decide = useMutation<void, ApiError, boolean>({
-    mutationFn: (approve) => api.sprocketDecide(approval.id, approve, me, reason),
-    onSettled: () => {
-      void queryClient.invalidateQueries({ queryKey: ['sprocket-runs'] })
-      void queryClient.invalidateQueries({ queryKey: ['sprocket-tickets'] })
-    },
+  const [always, setAlways] = useState(false)
+  const refresh = () => {
+    void queryClient.invalidateQueries({ queryKey: ['sprocket-runs'] })
+    void queryClient.invalidateQueries({ queryKey: ['sprocket-tickets'] })
+  }
+  const decide = useMutation<void, ApiError, { approve: boolean; always?: boolean }>({
+    mutationFn: ({ approve, always }) => api.sprocketDecide(approval.id, approve, me, reason, { always, undoSeconds: UNDO_SECONDS }),
+    onSettled: refresh,
   })
+  const undo = useMutation<void, ApiError>({ mutationFn: () => api.sprocketUndo(approval.id, me), onSettled: refresh })
   const job = run.jobs.find((j) => j.id === approval.jobId)
   const [stepId, asked] = (job?.stepId ?? '').split('~')
   const step = allSteps(run.steps).find((s) => s.id === stepId)
-  const title =
-    approval.kind === 'tool'
-      ? `${asked ?? step?.agent ?? 'An agent'} wants to use ${approval.toolName}`
-      : `${step?.id ?? 'A step'} waits for your approval`
-  const summary = approval.kind === 'tool' ? '' : approval.summary
+  const who = asked && asked !== 'you' ? asked : (step?.agent ?? 'The agent')
+  const isTool = approval.kind === 'tool'
+  const title = isTool ? `${who} wants to use ${approval.toolName}` : `${step?.id ?? 'A step'} waits for your approval`
+  const action = isTool ? askedFor(approval) : ''
+  const summary = isTool ? '' : approval.summary
+  const talkTo = job ? `${stepId}${asked && asked !== 'you' ? `~${asked}` : ''}` : null
+  const held = approval.held
 
   return (
-    <div className="mx-3.5 mb-3.5 flex flex-col gap-2.5 rounded-lg border p-3" style={{ background: 'var(--sp-lit-bg)', borderColor: 'var(--sp-lit-border)' }}>
+    <div className="mx-3.5 mb-3.5 flex flex-col gap-2.5 rounded-lg border p-3" style={held ? undefined : { background: 'var(--sp-lit-bg)', borderColor: 'var(--sp-lit-border)' }}>
       <div className="flex flex-wrap items-center gap-2.5">
         <span className="flex min-w-60 flex-1 flex-col gap-0.5">
           <span className="text-[13px] font-medium">{title}</span>
           {summary && <span className="line-clamp-2 text-xs text-muted-foreground">{summary}</span>}
         </span>
-        <Button size="sm" disabled={decide.isPending} onClick={() => decide.mutate(true)}>
-          Approve
-        </Button>
-        <Button size="sm" variant="outline" disabled={decide.isPending} onClick={() => (rejecting ? decide.mutate(false) : setRejecting(true))}>
-          {rejecting ? 'Reject' : 'Reject…'}
-        </Button>
+        {!held && (
+          <>
+            <Button size="sm" disabled={decide.isPending} onClick={() => decide.mutate({ approve: true })}>
+              {isTool ? 'Allow once' : 'Approve'}
+            </Button>
+            {isTool && (
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={decide.isPending}
+                title="Allows this call again, when this step asks for it again in this workflow, without asking you"
+                onClick={() => {
+                  setAlways(true)
+                  decide.mutate({ approve: true, always: true })
+                }}
+              >
+                Always allow in this workflow
+              </Button>
+            )}
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={decide.isPending}
+              onClick={() => (rejecting || isTool ? decide.mutate({ approve: false }) : setRejecting(true))}
+            >
+              {isTool ? 'Deny' : rejecting ? 'Reject' : 'Reject…'}
+            </Button>
+            {talkTo && (
+              <Button size="sm" variant="ghost" onClick={() => onAsk(talkTo)}>
+                Ask {who}
+              </Button>
+            )}
+          </>
+        )}
       </div>
-      {rejecting && (
+      {action && <span className="rounded-md bg-muted px-2.5 py-1.5 font-mono text-xs break-words">{action}</span>}
+      {!held && rejecting && !isTool && (
         <Input
           autoFocus
           aria-label="Reason, sent to the agent"
           placeholder="What to change (optional, sent back to the agent)"
           value={reason}
           onChange={(e) => setReason(e.target.value)}
-          onKeyDown={(e) => e.key === 'Enter' && decide.mutate(false)}
+          onKeyDown={(e) => e.key === 'Enter' && decide.mutate({ approve: false })}
         />
       )}
-      {decide.error && <p className="text-xs text-destructive">{decide.error.message}</p>}
+      {held && (
+        <HeldNote
+          until={held.until}
+          who={who}
+          pending={undo.isPending}
+          onUndo={() => undo.mutate()}
+          said={
+            <span style={{ color: held.decision === 'approve' ? 'var(--sp-ok)' : 'var(--sp-fail)' }}>
+              {held.decision === 'approve' ? (isTool ? (always ? 'Always allowed' : 'Allowed') : 'Approved') : isTool ? 'Denied' : 'Rejected'}
+              {held.by === me ? '' : ` by ${held.by}`}
+            </span>
+          }
+        />
+      )}
+      {(decide.error ?? undo.error) && <p className="text-xs text-destructive">{(decide.error ?? undo.error)?.message}</p>}
     </div>
   )
+}
+
+/** The latest job of a step that wasn't done again since: the one to talk to (as `stepState` picks the one to show). */
+const latestJob = (run: SprocketRun, stepId: string) => {
+  const jobs = run.jobs.filter((j) => j.stepId === stepId && !j.superseded)
+  return jobs.filter((j) => !j.scope).at(-1) ?? jobs.at(-1)
 }
 
 /** Where the run stands: Running, Needs you, Passed…, or Not running when the ticket has none */
@@ -218,6 +314,10 @@ export function AgentsSection({ issue, worktreeFolder }: { issue: IssueSummary; 
   const runs = useTicketRuns(issue.key, true)
   const run = runs.data?.[0]
   const [openError, setOpenError] = useState<string | null>(null)
+  // The agent whose conversation is open, in the run it was opened in
+  const [talk, setTalk] = useState<{ runId: string; key: string } | null>(null)
+  const talking = run && talk?.runId === run.id ? workers(run).find((w) => w.key === talk.key) : undefined
+  const talkingJob = run && talking ? latestJob(run, talking.stepId) : undefined
   const [open, setOpen] = useState(false)
   // Folded with nothing shown under its row: the row then has no room to leave below it
   const folded = !open && !runs.error && !openError
@@ -328,22 +428,44 @@ export function AgentsSection({ issue, worktreeFolder }: { issue: IssueSummary; 
           </ol>
 
           {run.approvals.map((a) => (
-            <Waiting key={a.id} run={run} approval={a} />
+            <Waiting key={a.id} run={run} approval={a} onAsk={(key) => setTalk({ runId: run.id, key })} />
           ))}
           <RunActions run={run} />
 
-          <div className="flex flex-wrap gap-x-3.5 gap-y-1.5 border-t px-3.5 py-2.5 text-xs text-muted-foreground">
+          <div role="tablist" aria-label="Agents of this workflow" className="flex flex-wrap items-center gap-1.5 border-t px-3.5 py-2.5">
+            <span className="mr-0.5 text-xs text-muted-foreground">Talk to</span>
             {workers(run).map((w) => {
               const state = stepState(run, w.stepId)
+              const job = latestJob(run, w.stepId)
+              const on = talking?.key === w.key
               return (
-                <span key={w.key} className="flex items-center gap-1.5">
+                <button
+                  key={w.key}
+                  type="button"
+                  role="tab"
+                  aria-selected={on}
+                  disabled={!job}
+                  title={job ? `Talk to ${w.agent}` : `${w.agent} hasn't started`}
+                  onClick={() => setTalk(on ? null : { runId: run.id, key: w.key })}
+                  className={`flex h-7 items-center gap-1.5 rounded-md border px-2 text-xs text-muted-foreground enabled:hover:bg-accent disabled:opacity-60 ${on ? 'bg-accent' : ''}`}
+                >
                   <Dot state={state} />
-                  <span className="text-foreground">{w.agent}</span>
+                  <span className="font-medium text-foreground">{w.agent}</span>
                   {STATE_LABEL[state].toLowerCase()}
-                </span>
+                </button>
               )
             })}
           </div>
+          {talking && talkingJob && (
+            <AgentChat
+              key={talkingJob.id}
+              run={run}
+              agent={talking.agent}
+              sub={STATE_LABEL[stepState(run, talking.stepId)]}
+              jobId={talkingJob.id}
+              onClose={() => setTalk(null)}
+            />
+          )}
           <RunBoard run={run} />
         </div>
       )}

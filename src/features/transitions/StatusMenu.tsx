@@ -13,7 +13,7 @@ import { transitionsQuery } from './transitions'
  * one-click way to do what dragging onto the workflow graph does.
  */
 export function StatusMenu({ issue }: { issue: IssueSummary }) {
-  const { move } = useTicketMoves()
+  const { move, assignHint } = useTicketMoves()
   const [open, setOpen] = useState(false)
   const rootRef = useRef<HTMLDivElement>(null)
   const transitions = useQuery<Transition[], ApiError>({ ...transitionsQuery(issue.key), enabled: open })
@@ -71,6 +71,11 @@ export function StatusMenu({ issue }: { issue: IssueSummary }) {
             >
               <span className="size-2 shrink-0 rounded-full" style={{ background: STATUS_COLORS[statusKind(to)].dot }} />
               {to.name}
+              {assignHint(issue, to) && (
+                <span className="ml-auto whitespace-nowrap rounded bg-chip-active-bg px-1.5 py-px text-[11px] font-medium normal-case text-chip-active-fg">
+                  → {assignHint(issue, to)}
+                </span>
+              )}
             </button>
           ))}
         </div>

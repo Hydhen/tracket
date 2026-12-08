@@ -32,7 +32,8 @@ import { LauncherOutline } from '@/features/workspace/LauncherOutline'
 import { WorktreeConflictDialog } from '@/features/workspace/WorktreeConflictDialog'
 import { launcherName, useLauncher, type LauncherId } from '@/features/workspace/launcher'
 import { useProjects } from '@/features/workspace/repos'
-import { fieldsUsed, pickProject, PROJECT_FIELD, type FieldValues } from '@/features/workspace/routing'
+import { fieldsUsed, PROJECT_FIELD, resolveProject, type FieldValues } from '@/features/workspace/routing'
+import { ProjectPicker } from '@/features/workspace/ProjectPicker'
 import {
   api,
   ApiError,
@@ -54,7 +55,9 @@ import { JiraFieldValue } from './JiraFieldValue'
 import { TimeTracker } from '@/features/timer/TimeTracker'
 import { AgentsMenu } from '@/features/sprocket/AgentsMenu'
 import { AgentsSection } from '@/features/sprocket/AgentsSection'
+import { PinButton } from '@/features/pins/PinButton'
 import { DevelopmentSection } from '@/features/development/DevelopmentSection'
+import { pendingStart } from '@/features/create/pendingStart'
 import { isFromSprocket, useSprocketPrefs, useSprocketReady } from '@/features/sprocket/useSprocket'
 import { ticketWorktree } from '@/features/sprocket/worktree'
 import { StatusMenu } from '@/features/transitions/StatusMenu'
@@ -141,7 +144,10 @@ export function IssueDetail({
   // The project the ticket belongs to says where to work: the metadata that identify projects are
   // read off the ticket ahead of the click, so the button can say where it goes
   const projects = useProjects((s) => s.projects)
-  const routingFields = fieldsUsed(projects)
+  // The project picked by hand on this ticket, which wins over the metadata (and needs none read)
+  const chosenId = useProjects((s) => s.chosen[issue.key])
+  const chosen = chosenId ? projects.find((p) => p.id === chosenId) : undefined
+  const routingFields = chosen ? [] : fieldsUsed(projects)
   const queryClient = useQueryClient()
   const routingValues = (fields: string[]) => ({
     queryKey: ['routing-values', issue.key, issue.updated, fields.join(',')],
@@ -149,7 +155,10 @@ export function IssueDetail({
     staleTime: 60_000,
   })
   // The Jira project is already known, the rest comes from Jira
-  const projectOf = (fetched: FieldValues) => pickProject(projects, { ...fetched, [PROJECT_FIELD]: [issue.projectKey] })
+  const projectOf = (fetched: FieldValues) =>
+    resolveProject(projects, chosenId, { ...fetched, [PROJECT_FIELD]: [issue.projectKey] })
+  // The picker next to Start working: opened by it when no project fits but some can be picked by hand
+  const [pickingProject, setPickingProject] = useState(false)
   const routing = useQuery({ ...routingValues(routingFields), enabled: routingFields.length > 0 })
   const target = routingFields.length === 0 || routing.data ? projectOf(routing.data ?? {}) : undefined
 
@@ -300,10 +309,18 @@ export function IssueDetail({
   const onStartWork = (anchor: Element) => {
     // No project for this ticket (none at all, or none with its metadata): the settings offer to add one for it
     const resolved = routingFields.length === 0 || !!routing.data
+    if (resolved && !target && projects.some((p) => p.manual)) return setPickingProject(true)
     if (projects.length === 0 || (resolved && !target)) return linkRepo(issue.projectKey)
     if (app === 'vscode') void copyText(workPrompt(issue, site)).then((ok) => ok && copyPopup.show(anchor))
     startWork.mutate(undefined)
   }
+
+  // A ticket made with "Create & start working" starts as soon as it opens
+  const startRef = useRef<HTMLButtonElement>(null)
+  // (after every render: only the first one finds the ticket in `pendingStart`)
+  useEffect(() => {
+    if (pendingStart.delete(issue.key) && startRef.current) onStartWork(startRef.current)
+  })
 
   // Which fields to show, and in what order, is chosen in the settings
   const shownFields = useTicketFields((s) => s.fields).filter((f) => f.visible)
@@ -411,14 +428,28 @@ export function IssueDetail({
                       ? `Start working in ${target.name} (${target.path}): worktree and ${appName}`
                       : routing.isPending && routingFields.length > 0
                         ? `Start working: worktree and ${appName}`
-                        : 'No project has the metadata of this ticket yet: see the settings'
+                        : projects.some((p) => p.manual)
+                          ? 'Pick the project of this ticket to start working'
+                          : 'No project has the metadata of this ticket yet: see the settings'
                 }
                 aria-label="Start working on this ticket"
+                ref={startRef}
                 disabled={startWork.isPending}
                 onClick={(e) => onStartWork(e.currentTarget)}
               >
                 {startWork.isPending ? <Spinner /> : <LauncherOutline id={app} className="size-4" />}
               </Button>
+              {projects.length > 0 && (
+                <ProjectPicker
+                  issueKey={issue.key}
+                  projects={projects}
+                  chosenId={chosen?.id}
+                  automatic={chosen ? undefined : routingFields.length === 0 || routing.data ? (target ?? null) : undefined}
+                  open={pickingProject}
+                  onOpenChange={setPickingProject}
+                />
+              )}
+              <PinButton issueKey={issue.key} />
               <Button
                 variant="outline"
                 size="icon"

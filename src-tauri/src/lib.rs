@@ -3,6 +3,7 @@ mod auth;
 mod badge;
 mod board;
 mod comment;
+mod create;
 mod detail;
 mod development;
 mod edit;
@@ -62,6 +63,13 @@ pub fn run() {
             jira::search_issues,
             board::list_boards,
             board::list_projects,
+            create::list_statuses,
+            create::list_filters,
+            create::get_create_types,
+            create::create_issue,
+            create::get_create_priorities,
+            create::link_issues,
+            create::get_issue_summary,
             board::get_board_columns,
             board::get_board_sprints,
             board::get_board_issues,
@@ -95,11 +103,18 @@ pub fn run() {
             sprocket::sprocket_runs,
             sprocket::sprocket_start_run,
             sprocket::sprocket_decide,
+            sprocket::sprocket_undo,
+            sprocket::sprocket_say,
+            sprocket::sprocket_transcript,
             sprocket::sprocket_post_note,
             sprocket::sprocket_tickets,
             sprocket::sprocket_cancel_run,
             sprocket::sprocket_retry_job,
             sprocket::sprocket_show_run,
+            sprocket::sprocket_ask,
+            sprocket::sprocket_question,
+            sprocket::sprocket_follow_up,
+            sprocket::sprocket_cancel_question,
             storage::storage_load,
             storage::storage_set,
             badge::set_timer_badge,

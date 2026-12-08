@@ -63,6 +63,7 @@
     --color-chip-done-bg: var(--chip-done-bg);
     --color-chip-done-fg: var(--chip-done-fg);
     --color-action: var(--action);
+    --color-pin: var(--pin);
     --color-close: var(--close);
     --color-close-fg: var(--close-fg);
     --color-kind-open: var(--kind-open);
@@ -955,4 +956,12 @@ body::before {
     --sp-done-fg: #86EFAC;
     --sp-fail: #F87171;
     --sp-fail-bg: rgba(239, 68, 68, 0.15);
+}
+
+/* A pinned ticket's pin */
+:root {
+    --pin: #C2410C;
+}
+.dark {
+    --pin: #FFB27A;
 }

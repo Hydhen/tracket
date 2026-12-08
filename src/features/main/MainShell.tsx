@@ -1,6 +1,6 @@
 import { useIsFetching, useQueryClient } from '@tanstack/react-query'
 import { openUrl } from '@tauri-apps/plugin-opener'
-import { ChevronDown, ChevronRight, Columns2, Plus, RefreshCw, Rows2, Search, Settings } from 'lucide-react'
+import { ChevronDown, ChevronRight, Columns2, Plus, RefreshCw, Rows2, Search, Settings, SquarePen } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { useGroupRef } from 'react-resizable-panels'
 import { Spinner } from '@/components/Spinner'
@@ -34,6 +34,13 @@ import { AgentsDropBand } from '@/features/sprocket/AgentsDropBand'
 import { AgentsTabButton } from '@/features/sprocket/AgentsTab'
 import { useAgentsTabShown, useAgentsTickets } from '@/features/sprocket/useSprocket'
 import { SprocketLayer } from '@/features/sprocket/SprocketLayer'
+import { pinnedIn, usePinnedIssues } from '@/features/pins/usePinnedIssues'
+import { MyViews, ViewBar } from '@/features/views/MyViews'
+import { CreateDialog, type CreatedTicket } from '@/features/create/CreateDialog'
+import { pendingStart } from '@/features/create/pendingStart'
+import { useAgentActions } from '@/features/sprocket/agentActions'
+import { ViewBuilder } from '@/features/views/ViewBuilder'
+import { NO_FILTERS, useViews, viewQueryJql, viewTab, type SavedView } from '@/features/views/viewStore'
 import { api, type IssueSummary, type Session } from '@/lib/api'
 import { appStorage } from '@/lib/storage'
 import { cn } from '@/lib/utils'
@@ -46,7 +53,7 @@ const ISSUE_KEY = /^[A-Z][A-Z0-9_]*-\d+$/
  * 'board' puts a Jira board in the main pane, with the Open list kept in the sidebar to take tickets into.
  * 'agents' is the Open list cut down to the tickets a Sprocket agent works on (signed in to Sprocket only).
  */
-type View = ListView | 'tree' | 'board' | 'agents' | 'timers'
+type View = ListView | 'tree' | 'board' | 'agents' | 'timers' | `view:${string}`
 
 const VIEWS: { id: View; label: string; empty: string }[] = [
   { id: 'open', label: 'Open', empty: 'Nothing assigned to you. Enjoy the quiet.' },
@@ -59,7 +66,9 @@ const VIEWS: { id: View; label: string; empty: string }[] = [
 function loadView(): View {
   try {
     const saved = appStorage.getItem(VIEW_KEY)
-    return saved === 'closed' || saved === 'tree' || saved === 'board' || saved === 'agents' ? saved : 'open'
+    return saved === 'closed' || saved === 'tree' || saved === 'board' || saved === 'agents' || saved?.startsWith('view:')
+      ? (saved as View)
+      : 'open'
   } catch {
     return 'open'
   }
@@ -93,7 +102,11 @@ export function MainShell({ session }: { session: Session }) {
   const [savedView, setView] = useState(loadView)
   // The Agents tab exists only while signed in to Sprocket: without it, its list is the Open one
   const agentsShown = useAgentsTabShown()
-  const view = savedView === 'agents' && !agentsShown ? 'open' : savedView
+  // A saved view of the sidebar ("My views"); one deleted since leaves the Open list
+  const views = useViews((s) => s.views)
+  const activeView = views.find((v) => viewTab(v.id) === savedView)
+  const view: View =
+    (savedView === 'agents' && !agentsShown) || (savedView.startsWith('view:') && !activeView) ? 'open' : savedView
   const isAgents = view === 'agents'
   const [sideLayout, setSideLayout] = useState<SideLayout>(layoutForWindow)
   const stacked = sideLayout === 'rows'
@@ -105,9 +118,14 @@ export function MainShell({ session }: { session: Session }) {
   // The board's sidebar is the Open list, to take tickets into
   const isList = !isTree && !isTimers
   // The tree and the timers have their own data; the open list still backs search suggestions and the key prefix
-  const { data, error, isPending, isFetching, isPlaceholderData, refetch } = useIssues(
-    viewJql(view === 'closed' ? 'closed' : 'open'),
-  )
+  const mainQuery = useIssues(viewJql(view === 'closed' ? 'closed' : 'open'))
+  // An open view has its own list; the Open list still backs everything else
+  const viewQuery = useIssues(activeView ? viewQueryJql(activeView) : '', !!activeView)
+  const { data, error, isPending, isFetching, isPlaceholderData, refetch } = activeView ? viewQuery : mainQuery
+  // The view being made or changed, in its dialog
+  const [building, setBuilding] = useState<SavedView | null>(null)
+  const saveView = useViews((s) => s.save)
+  const removeView = useViews((s) => s.remove)
 
   const queryClient = useQueryClient()
 
@@ -142,6 +160,9 @@ export function MainShell({ session }: { session: Session }) {
 
   // What the palette is for: opening a ticket, or picking a root for the tree
   const [palette, setPalette] = useState<'open' | 'tree' | null>(null)
+  // The New ticket dialog (Ctrl N)
+  const [creating, setCreating] = useState(false)
+  const agentActions = useAgentActions()
   const [settingsOpen, setSettingsOpen] = useState(false)
   // Set when the settings open from a ticket whose project has no repository yet
   const [settingsProject, setSettingsProject] = useState<string>()
@@ -153,16 +174,24 @@ export function MainShell({ session }: { session: Session }) {
   // Tickets opened from search that aren't in the current list
   const [extras, setExtras] = useState<IssueSummary[]>([])
 
-  const issues = data?.issues ?? []
+  const issues = mainQuery.data?.issues ?? []
   const agentsTickets = useAgentsTickets(issues)
-  // What the sidebar lists: the Agents tab shows the tickets an agent works on
-  const listed = isAgents ? agentsTickets.listed : issues
-  const known = [...issues, ...extras.filter((e) => !issues.some((i) => i.key === e.key))]
+  // What the sidebar lists: the Agents tab shows the tickets an agent works on, a view what its JQL finds
+  const listed = activeView ? (data?.issues ?? []) : isAgents ? agentsTickets.listed : issues
+  // Pinned tickets lead the list. The Open list shows them all, wherever they are; other lists only those they hold
+  const pins = usePinnedIssues(issues, view === 'open' || view === 'board')
+  const pinned = view === 'open' || view === 'board' ? pins.issues : pinnedIn(pins.keys, listed)
+  const known = [
+    ...issues,
+    ...(activeView ? listed.filter((l) => !issues.some((i) => i.key === l.key)) : []),
+    ...pins.issues.filter((p) => !issues.some((i) => i.key === p.key)),
+    ...extras.filter((e) => !issues.some((i) => i.key === e.key) && !pins.issues.some((p) => p.key === e.key)),
+  ]
   // Fall back to the first issue when nothing is selected or the selection left the list.
   // The board fills the main pane: a ticket opens beside it, in the side view.
   const selected = isBoard
     ? undefined
-    : (known.find((i) => i.key === selectedKey) ?? (isList ? listed[0] : undefined))
+    : (known.find((i) => i.key === selectedKey) ?? (isList ? (pinned[0] ?? listed[0]) : undefined))
   // The side view only shows while its issue is known and differs from the main one
   const side = known.find((i) => i.key === sideKey && i.key !== selected?.key)
 
@@ -247,6 +276,29 @@ export function MainShell({ session }: { session: Session }) {
     else browse()
   }
 
+  // A ticket just created: the lists learn of it, it opens, and what was asked next starts
+  const afterCreate = async (ticket: CreatedTicket) => {
+    void queryClient.invalidateQueries({ queryKey: ['issues'] })
+    const what = [`Created ${ticket.key}`, ...ticket.notes].join(' · ')
+    let issue: IssueSummary | undefined
+    try {
+      // Read directly: Jira's search doesn't know it yet
+      issue = await api.getIssueSummary(ticket.key)
+    } catch {
+      // It exists; Jira will show it
+    }
+    if (!issue) {
+      moves.notify(`${what}. Open it in Jira to see it.`, undefined, ticket.errors)
+      return
+    }
+    if (ticket.after === 'start') pendingStart.add(ticket.key)
+    openFromTree(issue, false)
+    moves.notify(what, undefined, ticket.errors)
+    if (ticket.after === 'workflow' && ticket.workflow) {
+      void agentActions.start([{ issue, workflow: ticket.workflow.id, name: ticket.workflow.name }])
+    }
+  }
+
   // Ctrl+K anywhere, or "/" when not typing in a field
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -254,6 +306,10 @@ export function MainShell({ session }: { session: Session }) {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault()
         setPalette((open) => (open ? null : 'open'))
+      } else if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'n') {
+        e.preventDefault()
+        setPalette(null)
+        setCreating(true)
       } else if (e.key === '/' && !typing && !e.ctrlKey && !e.metaKey && !e.altKey) {
         e.preventDefault()
         setPalette('open')
@@ -268,14 +324,24 @@ export function MainShell({ session }: { session: Session }) {
     <TicketMovesContext.Provider value={moves}>
       <div className="flex h-full bg-background text-foreground">
         <aside data-part="sidebar" className="flex w-96 flex-col border-r">
-          <button
-            onClick={() => setPalette('open')}
-            className="flex h-[45px] items-center gap-2 border-b px-4 text-left text-sm text-muted-foreground hover:bg-accent"
-          >
-            <Search className="size-4" />
-            <span>Search tickets…</span>
-            <kbd className="ml-auto rounded border px-1.5 text-xs">Ctrl K</kbd>
-          </button>
+          <div className="flex h-[45px] items-stretch border-b">
+            <button
+              onClick={() => setPalette('open')}
+              className="flex min-w-0 flex-1 items-center gap-2 px-4 text-left text-sm text-muted-foreground hover:bg-accent"
+            >
+              <Search className="size-4" />
+              <span>Search tickets…</span>
+              <kbd className="ml-auto rounded border px-1.5 text-xs">Ctrl K</kbd>
+            </button>
+            <button
+              onClick={() => setCreating(true)}
+              title="New ticket (Ctrl N)"
+              aria-label="New ticket"
+              className="flex w-[45px] items-center justify-center border-l text-foreground hover:bg-accent"
+            >
+              <SquarePen className="size-4" />
+            </button>
+          </div>
 
           <div className="flex items-center gap-2 border-b px-4 py-1.5">
             <div role="tablist" aria-label="Ticket view" className="flex rounded-md bg-muted p-0.5">
@@ -336,6 +402,25 @@ export function MainShell({ session }: { session: Session }) {
             )}
           </div>
 
+          {isList && !isBoard && (
+            <MyViews
+              views={views}
+              activeId={activeView?.id ?? null}
+              onPick={(id) => changeView(id ? viewTab(id) : 'open')}
+              onNew={() =>
+                setBuilding({
+                  id: crypto.randomUUID(),
+                  name: '',
+                  mode: 'chips',
+                  filters: { ...NO_FILTERS, assignee: ['me'] },
+                  jql: '',
+                  groupBy: 'status',
+                })
+              }
+            />
+          )}
+          {activeView && <ViewBar jql={viewQueryJql(activeView)} onEdit={() => setBuilding(activeView)} />}
+
           {isBoard && (
             <div data-part="drop-hint" className="border-b bg-muted/40 px-4 py-1.5 text-xs text-muted-foreground">
               Drop board tickets here to take them. Drag one out onto the board to give it back.
@@ -383,12 +468,15 @@ export function MainShell({ session }: { session: Session }) {
                 Retry
               </Button>
             </Message>
-          ) : listed.length === 0 ? (
-            <Message>{VIEWS.find((v) => v.id === view)?.empty}</Message>
+          ) : listed.length === 0 && pinned.length === 0 ? (
+            <Message>{activeView ? 'No tickets match this view.' : VIEWS.find((v) => v.id === view)?.empty}</Message>
           ) : (
             <div className={cn('flex min-h-0 flex-1 flex-col', isPlaceholderData && 'opacity-50')}>
               <IssueList
                 issues={listed}
+                pinned={pinned}
+                groupBy={activeView?.groupBy}
+                label={activeView?.name}
                 selectedKey={selected?.key}
                 sideKey={side?.key}
                 // The board has the main pane: a ticket of the list opens beside it
@@ -612,6 +700,44 @@ export function MainShell({ session }: { session: Session }) {
         <MediaViewer />
 
         <WhatsNew />
+
+        {creating && (
+          <CreateDialog
+            me={session.displayName}
+            myIssues={issues}
+            defaultProject={selected?.projectKey}
+            onClose={() => setCreating(false)}
+            onOpenTicket={(key) => void openByKey(key, false)}
+            onCreated={(ticket) => {
+              setCreating(false)
+              void afterCreate(ticket)
+            }}
+          />
+        )}
+
+        {building && (
+          <ViewBuilder
+            initial={building}
+            myIssues={issues}
+            onClose={() => setBuilding(null)}
+            onSave={(v) => {
+              saveView(v)
+              setBuilding(null)
+              changeView(viewTab(v.id))
+            }}
+            onDelete={
+              views.some((v) => v.id === building.id)
+                ? () => {
+                    const gone = views.find((v) => v.id === building.id)
+                    removeView(building.id)
+                    setBuilding(null)
+                    if (activeView?.id === building.id) changeView('open')
+                    if (gone) moves.notify(`Deleted view “${gone.name}”`, () => useViews.getState().save(gone))
+                  }
+                : undefined
+            }
+          />
+        )}
 
         {settingsOpen && <SettingsDialog linkProject={settingsProject} site={session.site.replace('https://', '')} onClose={() => setSettingsOpen(false)} />}
 
