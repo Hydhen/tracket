@@ -56,6 +56,7 @@ import { TimeTracker } from '@/features/timer/TimeTracker'
 import { AgentsMenu } from '@/features/sprocket/AgentsMenu'
 import { AgentsSection } from '@/features/sprocket/AgentsSection'
 import { PinButton } from '@/features/pins/PinButton'
+import { DevelopmentSection } from '@/features/development/DevelopmentSection'
 import { pendingStart } from '@/features/create/pendingStart'
 import { isFromSprocket, useSprocketPrefs, useSprocketReady } from '@/features/sprocket/useSprocket'
 import { ticketWorktree } from '@/features/sprocket/worktree'
@@ -67,7 +68,7 @@ import { TicketActionsContext } from './ticketActions'
 import { useIssueDetail } from './useIssueDetail'
 
 /** What is kept of one ticket: reloaded by the refresh button */
-const TICKET_QUERIES = ['issue', 'field-values', 'routing-values', 'transitions', 'edit-meta', 'children']
+const TICKET_QUERIES = ['issue', 'development', 'field-values', 'routing-values', 'transitions', 'edit-meta', 'children']
 /** The lists the ticket's own fields (status, priority, summary…) are read from */
 const LIST_QUERIES = ['issues', 'search', 'tree-roots', 'children', BOARD_ISSUES]
 
@@ -381,8 +382,9 @@ export function IssueDetail({
         */}
         <div
           className={cn(
-            // 45px, border included: the height of the search bar of the sidebar, so that their bottom borders line up
-            'sticky top-0 z-10 -mx-6 box-border flex h-[45px] items-center bg-background px-6',
+            // 45px, border included: the height of the search bar of the sidebar, so that their bottom borders line up.
+            // Above the timer's row (z-10, below it in the page): what opens from the header, the agents menu, drops over it
+            'sticky top-0 z-20 -mx-6 box-border flex h-[45px] items-center bg-background px-6',
             titleScrolled && 'border-b shadow-sm',
           )}
         >
@@ -578,6 +580,8 @@ export function IssueDetail({
         <TimeTracker issueKey={issue.key} />
 
         {sprocketReady && sprocketPrefs.section && <AgentsSection issue={issue} worktreeFolder={worktreeFolder} />}
+
+        <DevelopmentSection issueKey={issue.key} issueId={issue.id} />
 
         {isPending && (
           <div className="mt-8 flex justify-center">
