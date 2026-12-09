@@ -1,5 +1,5 @@
 import { getCurrentWindow } from '@tauri-apps/api/window'
-import { Copy, Minus, Search, Settings, Square, SquarePen, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Copy, Minus, Search, Settings, Square, SquarePen, X } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { useSession } from '@/features/auth/useSession'
 import { useShell } from '@/features/main/shellStore'
@@ -60,6 +60,7 @@ export function TitleBar() {
   const showSettings = useSettingsDialog((s) => s.show)
   const setPalette = useShell((s) => s.setPalette)
   const setCreating = useShell((s) => s.setCreating)
+  const nav = useShell((s) => s.nav)
 
   useEffect(() => {
     if (!inTauri) return
@@ -92,9 +93,35 @@ export function TitleBar() {
       </div>
 
       {signedIn && (
+        // Back and Forward, as in a browser: through the tickets opened
+        <div className="ml-3 flex items-center self-stretch">
+          <button
+            type="button"
+            onClick={nav.back}
+            disabled={!nav.canBack}
+            title="Back (Alt+Left)"
+            aria-label="Back"
+            className="flex w-8 items-center justify-center self-stretch text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:pointer-events-none disabled:opacity-30"
+          >
+            <ArrowLeft className="size-4" />
+          </button>
+          <button
+            type="button"
+            onClick={nav.forward}
+            disabled={!nav.canForward}
+            title="Forward (Alt+Right)"
+            aria-label="Forward"
+            className="flex w-8 items-center justify-center self-stretch text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:pointer-events-none disabled:opacity-30"
+          >
+            <ArrowRight className="size-4" />
+          </button>
+        </div>
+      )}
+
+      {signedIn && (
         // Search and New ticket, after the name; the bar's height is the window controls' and does not change.
         // New ticket is flat like the cog and the window buttons, but next to the search it goes with.
-        <div className="ml-4 flex min-w-0 max-w-md flex-1 items-center gap-1 self-stretch">
+        <div className="ml-2 flex min-w-0 max-w-md flex-1 items-center gap-1 self-stretch">
           <button
             type="button"
             onClick={() => setPalette('open')}

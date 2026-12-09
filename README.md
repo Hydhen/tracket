@@ -47,6 +47,9 @@ Tracket only ever talks to the Jira site you sign in to.
   With Sprocket, you can write a sentence instead and let an agent draft it (see below).
 - **New comment** (Ctrl M, on an open ticket): opens the Comments section on a new comment, with the focus in it and
   the page scrolled to it. With a ticket in both the main and the side view, it goes to the one you used last.
+- **Back and Forward** (the arrows at the left of the title bar, Alt+Left and Alt+Right, or the mouse's back and forward
+  buttons): through the tickets you opened, like a browser. Opening something new from the middle of the history drops
+  what was ahead.
 - **Settings** (Ctrl `,`, or the cog in the title bar): the categories on the left, and who you are signed
   in as under them. Account signs you out.
 
