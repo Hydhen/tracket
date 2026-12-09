@@ -1,6 +1,6 @@
 import { useIsFetching, useQueryClient } from '@tanstack/react-query'
 import { openUrl } from '@tauri-apps/plugin-opener'
-import { ChevronDown, ChevronRight, Columns2, Plus, RefreshCw, Rows2, Search, SquarePen } from 'lucide-react'
+import { ChevronDown, ChevronRight, Columns2, Plus, RefreshCw, Rows2 } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useGroupRef } from 'react-resizable-panels'
 import { Spinner } from '@/components/Spinner'
@@ -19,6 +19,7 @@ import { useIssues, viewJql, type ListView } from '@/features/issues/useIssues'
 import { CommandPalette } from '@/features/search/CommandPalette'
 import { SettingsDialog } from '@/features/settings/SettingsDialog'
 import { useSettingsDialog } from '@/features/settings/settingsStore'
+import { useShell } from './shellStore'
 import { usePanelOpen } from '@/features/issues/panelStore'
 import { TimerChip } from '@/features/timer/TimerChip'
 import { TimersView } from '@/features/timer/TimersView'
@@ -157,10 +158,8 @@ export function MainShell({ session }: { session: Session }) {
   // Switches the layout of the side view that is open; the next one to open starts from the window's shape again
   const toggleSideLayout = () => setSideLayout(stacked ? 'columns' : 'rows')
 
-  // What the palette is for: opening a ticket, or picking a root for the tree
-  const [palette, setPalette] = useState<'open' | 'tree' | null>(null)
-  // The New ticket dialog (Ctrl N)
-  const [creating, setCreating] = useState(false)
+  // The search and the New ticket dialog can be opened from the title bar too
+  const { palette, setPalette, creating, setCreating } = useShell()
   const agentActions = useAgentActions()
   const settings = useSettingsDialog()
   // Whether the Agents panel is open: it then shares the sidebar with the tickets, and the divider between them moves
@@ -309,11 +308,11 @@ export function MainShell({ session }: { session: Session }) {
       const typing = (e.target as HTMLElement | null)?.closest('input, textarea, [contenteditable]')
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault()
-        setPalette((open) => (open ? null : 'open'))
+        useShell.getState().togglePalette()
       } else if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'n') {
         e.preventDefault()
-        setPalette(null)
-        setCreating(true)
+        useShell.getState().setPalette(null)
+        useShell.getState().setCreating(true)
       } else if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && (e.key === ',' || e.code === 'Comma')) {
         e.preventDefault()
         // The comma is where the layout puts it: its character (AZERTY has it on the M key) or, if Ctrl changes the
@@ -324,7 +323,7 @@ export function MainShell({ session }: { session: Session }) {
         else if (!document.querySelector('[role="dialog"], [role="alertdialog"]')) show()
       } else if (e.key === '/' && !typing && !e.ctrlKey && !e.metaKey && !e.altKey) {
         e.preventDefault()
-        setPalette('open')
+        useShell.getState().setPalette('open')
       }
     }
     window.addEventListener('keydown', onKeyDown)
@@ -451,25 +450,6 @@ export function MainShell({ session }: { session: Session }) {
     <TicketMovesContext.Provider value={moves}>
       <div className="flex h-full bg-background text-foreground">
         <aside data-part="sidebar" className="flex w-96 flex-col border-r">
-          <div className="flex h-[45px] items-stretch border-b">
-            <button
-              onClick={() => setPalette('open')}
-              className="flex min-w-0 flex-1 items-center gap-2 px-4 text-left text-sm text-muted-foreground hover:bg-accent"
-            >
-              <Search className="size-4" />
-              <span>Search tickets…</span>
-              <kbd className="ml-auto rounded border px-1.5 text-xs">Ctrl K</kbd>
-            </button>
-            <button
-              onClick={() => setCreating(true)}
-              title="New ticket (Ctrl N)"
-              aria-label="New ticket"
-              className="flex w-[45px] items-center justify-center border-l text-foreground hover:bg-accent"
-            >
-              <SquarePen className="size-4" />
-            </button>
-          </div>
-
           <div className="flex items-center gap-2 border-b px-4 py-1.5">
             <div role="tablist" aria-label="Ticket view" className="flex rounded-md bg-muted p-0.5">
               {VIEWS.map((v) => (
