@@ -1,5 +1,15 @@
 # tracket
 
+## 0.12.0
+
+### Minor Changes
+
+- [#44](https://github.com/Hydhen/tracket/pull/44) [`57c4e66`](https://github.com/Hydhen/tracket/commit/57c4e6655160043ee859b154365e6dacf850b18d) Thanks [@Hydhen](https://github.com/Hydhen)! - The timers become a panel at the bottom of the sidebar, like the agents: folded until you open it, with a slide, instead of a view that replaced the ticket list. Its title shows how many tickets have a timer and the time on all of them, with a button to stop the running ones. The tickets and the open panels (agents, timers) share the sidebar's height evenly, with a divider above each open panel to resize it and a double-click to even things out.
+
+### Patch Changes
+
+- [#45](https://github.com/Hydhen/tracket/pull/45) [`65fc63a`](https://github.com/Hydhen/tracket/commit/65fc63a9ddc5b80cd5e255b149d62efcb2118d0a) Thanks [@Hydhen](https://github.com/Hydhen)! - On the Board, a ticket opened from the search, a link, a timer or a new ticket now opens in the side view (replacing the one that is there) instead of in the main pane, where the board hid it.
+
 ## 0.11.0
 
 ### Minor Changes
