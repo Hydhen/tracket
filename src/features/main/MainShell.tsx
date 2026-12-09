@@ -295,7 +295,7 @@ export function MainShell({ session }: { session: Session }) {
     }
   }
 
-  // Ctrl+K anywhere, or "/" when not typing in a field
+  // Ctrl+K anywhere (Ctrl+, for the settings), or "/" when not typing in a field
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const typing = (e.target as HTMLElement | null)?.closest('input, textarea, [contenteditable]')
@@ -306,6 +306,12 @@ export function MainShell({ session }: { session: Session }) {
         e.preventDefault()
         setPalette(null)
         setCreating(true)
+      } else if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key === ',') {
+        e.preventDefault()
+        const { open, show, hide } = useSettingsDialog.getState()
+        if (open) hide()
+        // Not over another dialog
+        else if (!document.querySelector('[role="dialog"], [role="alertdialog"]')) show()
       } else if (e.key === '/' && !typing && !e.ctrlKey && !e.metaKey && !e.altKey) {
         e.preventDefault()
         setPalette('open')
@@ -518,13 +524,6 @@ export function MainShell({ session }: { session: Session }) {
 
           <TimerChip active={isTimers} onOpen={() => changeView('timers')} />
 
-          <div className="flex items-center gap-2 border-t px-4 py-3">
-            {session.avatarUrl && <img src={session.avatarUrl} alt="" className="size-7 rounded-full" />}
-            <div className="min-w-0 flex-1">
-              <div className="truncate text-sm">{session.displayName}</div>
-              <div className="truncate text-xs text-muted-foreground">{session.site.replace('https://', '')}</div>
-            </div>
-          </div>
         </aside>
 
         {/* Re-keyed when the side view opens/closes so the split starts at 50% / 50% */}
@@ -732,7 +731,7 @@ export function MainShell({ session }: { session: Session }) {
           />
         )}
 
-        {settings.open && <SettingsDialog linkProject={settings.project} site={session.site.replace('https://', '')} onClose={settings.hide} />}
+        {settings.open && <SettingsDialog linkProject={settings.project} session={session} onClose={settings.hide} />}
 
         {palette && (
           <CommandPalette

@@ -93,7 +93,7 @@ export function TitleBar() {
       <div className="relative ml-auto flex h-full">
         {signedIn && (
           <>
-            <ControlButton label="Settings" onClick={() => showSettings()}>
+            <ControlButton label="Settings (Ctrl+,)" onClick={() => showSettings()}>
               <Settings className="size-4" />
             </ControlButton>
             <span aria-hidden className="my-2 w-px bg-border" />

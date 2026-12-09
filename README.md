@@ -38,6 +38,8 @@ Tracket only ever talks to the Jira site you sign in to.
 - **New ticket** (Ctrl N, or the button next to the search): pick the project, the type and the repository it is worked
   in (Automatic: the one linked to its Jira project), write it, create it in Jira.
   With Sprocket, you can write a sentence instead and let an agent draft it (see below).
+- **Settings** (Ctrl `,`, or the cog in the title bar): the categories on the left. Account shows who you are signed in
+  as, and signs you out.
 
 ### "Start working" (optional)
 

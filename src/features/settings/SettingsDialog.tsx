@@ -10,6 +10,7 @@ import { elapsedOf, useNow, useTimers } from '@/features/timer/timerStore'
 import { AboutSettings } from '@/features/update/AboutSettings'
 import { QuickStartSettings } from '@/features/workspace/QuickStartSettings'
 import { SprocketSettings } from '@/features/sprocket/SprocketSettings'
+import type { Session } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { ResolveDefaultsSettings } from '@/features/transitions/ResolveDefaultsSettings'
 import { StatusRulesSettings } from '@/features/transitions/StatusRulesSettings'
@@ -31,7 +32,7 @@ const CATEGORIES: { id: Category; label: string; icon: LucideIcon }[] = [
   { id: 'about', label: 'About', icon: Info },
 ]
 
-function AccountSettings({ site }: { site?: string }) {
+function AccountSettings({ session }: { session: Session }) {
   const logout = useLogout()
   const [confirming, setConfirming] = useState(false)
   const timers = useTimers((s) => s.timers)
@@ -41,9 +42,15 @@ function AccountSettings({ site }: { site?: string }) {
   return (
     <div>
       <h3 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Account</h3>
-      <p className="mt-1 text-sm text-muted-foreground">
-        {site ? `Signed in to ${site}. ` : ''}Signing out erases everything Tracket keeps on this computer.
-      </p>
+      <div className="mt-3 flex items-center gap-3">
+        {session.avatarUrl && <img src={session.avatarUrl} alt="" className="size-10 rounded-full" />}
+        <div className="min-w-0">
+          <div className="truncate text-sm font-medium">{session.displayName}</div>
+          <div className="truncate text-xs text-muted-foreground">{session.email}</div>
+          <div className="truncate text-xs text-muted-foreground">{session.site.replace('https://', '')}</div>
+        </div>
+      </div>
+      <p className="mt-3 text-sm text-muted-foreground">Signing out erases everything Tracket keeps on this computer.</p>
       <Button variant="outline" size="sm" className="mt-3" disabled={logout.isPending} onClick={() => setConfirming(true)}>
         {logout.isPending ? <Spinner /> : <LogOut className="size-3.5" />}
         Sign out
@@ -107,11 +114,11 @@ function AccountSettings({ site }: { site?: string }) {
 export function SettingsDialog({
   onClose,
   linkProject,
-  site,
+  session,
 }: {
   onClose: () => void
   linkProject?: string
-  site?: string
+  session: Session
 }) {
   const [category, setCategory] = useState<Category>(linkProject ? 'quickstart' : CATEGORIES[0].id)
   const tabs = useRef<Record<string, HTMLButtonElement | null>>({})
@@ -198,7 +205,7 @@ export function SettingsDialog({
             {category === 'assignees' && <AssigneeSettings />}
             {category === 'quickstart' && <QuickStartSettings initialProject={linkProject} />}
             {category === 'sprocket' && <SprocketSettings />}
-            {category === 'account' && <AccountSettings site={site} />}
+            {category === 'account' && <AccountSettings session={session} />}
             {category === 'about' && <AboutSettings />}
           </div>
         </div>
