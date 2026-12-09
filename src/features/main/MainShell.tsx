@@ -218,10 +218,16 @@ export function MainShell({ session }: { session: Session }) {
     setSelectedKey(key)
   }
 
-  const openFromSearch = (issue: IssueSummary, { side: inSide }: { side: boolean }) => {
+  // Opens a ticket that may not be in the assigned list, in the main view or the side one (which it replaces)
+  const open = (issue: IssueSummary, inSide: boolean) => {
     setExtras((prev) => [issue, ...prev.filter((e) => e.key !== issue.key)].slice(0, 10))
     if (inSide) setSideKey(issue.key)
     else select(issue.key)
+  }
+
+  // The board has the main pane: from search, a link or a timer, a ticket opens beside it, in the side view
+  const openFromSearch = (issue: IssueSummary, { side: inSide }: { side: boolean }) => {
+    open(issue, inSide || isBoard)
     setPalette(null)
   }
 
@@ -230,16 +236,13 @@ export function MainShell({ session }: { session: Session }) {
     setPalette(null)
   }
 
-  // Tickets picked in the tree may not be in the assigned list
-  const openFromTree = (issue: IssueSummary, inSide: boolean) => {
-    setExtras((prev) => [issue, ...prev.filter((e) => e.key !== issue.key)].slice(0, 10))
-    if (inSide) setSideKey(issue.key)
-    else select(issue.key)
-  }
+  // Tickets picked in the tree (or from a link, a timer, a new ticket) may not be in the assigned list; the board
+  // keeps the main pane, so they open in the side view there
+  const openFromTree = (issue: IssueSummary, inSide: boolean) => open(issue, inSide || isBoard)
 
   // Roots the ticket in the tree (unfolded) and brings the Tree view up, keeping it selected
   const openAsTree = (issue: IssueSummary) => {
-    openFromTree(issue, false)
+    open(issue, false)
     tree.addRoot(issue.key)
     changeView('tree')
   }
