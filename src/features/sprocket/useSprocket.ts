@@ -22,7 +22,7 @@ interface SprocketPrefs {
   section: boolean
   /** The Agents button next to Start working */
   button: boolean
-  /** The Agents tab in the sidebar: your tickets an agent works on */
+  /** The Agents panel in the sidebar: your tickets an agent works on */
   tab: boolean
   /** A Windows notification when an agent needs you (an approval) or a run fails */
   notify: boolean
@@ -148,7 +148,7 @@ export function useTicketRuns(key: string, enabled: boolean) {
 }
 
 /**
- * Every ticket's latest run, in a few words, for the rows, the Agents tab, the drag targets and the notifications:
+ * Every ticket's latest run, in a few words, for the rows, the Agents panel, the drag targets and the notifications:
  * one query for the whole app, asked only while signed in to a Sprocket that answers.
  */
 export function useSprocketTickets() {
@@ -176,7 +176,7 @@ export type AgentTone = 'lit' | 'run' | 'fail'
 
 /**
  * What a ticket's row says about its latest run; null once it is over (passed or cancelled). A run that waits for
- * you, failed, or was interrupted needs you: those light the Agents tab's dot.
+ * you, failed, or was interrupted needs you: those light the Agents panel's dot.
  */
 export function agentStatus(t: SprocketTicket | undefined): { label: string; tone: AgentTone; needsYou: boolean } | null {
   switch (t?.state) {
@@ -195,7 +195,7 @@ export function agentStatus(t: SprocketTicket | undefined): { label: string; ton
 
 export const TONE_COLOR: Record<AgentTone, string> = { lit: 'var(--sp-lit)', run: 'var(--sp-run)', fail: 'var(--sp-fail)' }
 
-/** Whether the Agents tab shows: signed in to Sprocket, and not turned off in Settings › Sprocket. */
+/** Whether the Agents panel shows: signed in to Sprocket, and not turned off in Settings › Sprocket. */
 export function useAgentsTabShown() {
   const ready = useSprocketReady()
   const tab = useSprocketPrefs((s) => s.tab)
@@ -203,7 +203,7 @@ export function useAgentsTabShown() {
 }
 
 /**
- * The tickets the Agents tab lists: those whose latest run is going or needs you. The tab's dot comes from the
+ * The tickets the Agents panel lists: those whose latest run is going or needs you. The panel's dot comes from the
  * same list, so it never lights for a ticket the tab doesn't show.
  */
 export function useAgentsTickets(issues: IssueSummary[]) {

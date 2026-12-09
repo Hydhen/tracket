@@ -3,11 +3,12 @@ import { useState } from 'react'
 import { cn } from '@/lib/utils'
 import { formatDay, isOverdue, timeAgo } from '@/lib/dates'
 import type { IssueSummary } from '@/lib/api'
+import { Panel } from './Panel'
 import { StatusPill } from './StatusPill'
 import { TimerDot } from '@/features/timer/RecordingDot'
 import { useRowMoves } from '@/features/transitions/useRowMoves'
 import { TicketKey } from './TicketKey'
-import { AgentChip } from '@/features/sprocket/AgentsTab'
+import { AgentChip } from '@/features/sprocket/AgentChip'
 import { usePinToggle } from '@/features/pins/usePinToggle'
 import { pinDrag, usePins } from '@/features/pins/pinStore'
 
@@ -62,7 +63,7 @@ export function Icon({ url }: { url: string | null | undefined }) {
   )
 }
 
-function IssueRow({
+export function IssueRow({
   issue: i,
   selected,
   inSide,
@@ -231,30 +232,27 @@ export function IssueList({
       onOpenSide={onOpenSide}
     />
   )
+  // A panel per group, each folding on its own: the open ones share the height of the list
   return (
-    <div data-part="list" className="flex-1 overflow-auto">
+    <div data-part="list" className="flex min-h-0 flex-auto flex-col">
       {pinned.length > 0 && (
-        <section data-part="pinned">
-          <h2
-            data-part="group-title"
-            className="sticky top-0 z-10 flex items-center gap-1.5 border-b bg-background px-4 py-1.5 text-xs font-medium uppercase tracking-wide text-muted-foreground"
-          >
-            <Pin className="size-3 fill-current text-pin" aria-hidden="true" />
-            Pinned · {pinned.length}
-            {pinned.length > 1 && <span className="ml-auto normal-case tracking-normal">Drag to reorder</span>}
-          </h2>
+        <Panel
+          id="pinned"
+          title="Pinned"
+          count={pinned.length}
+          icon={<Pin className="size-3 fill-current text-pin" aria-hidden="true" />}
+          aside={pinned.length > 1 && <span className="shrink-0 pr-4 normal-case tracking-normal">Drag to reorder</span>}
+        >
           <ul>{pinned.map((i) => row(i, true))}</ul>
-        </section>
+        </Panel>
       )}
       {groups.map(({ id, label: title, items }) => {
         if (items.length === 0) return null
         return (
-          <section key={id}>
-            <h2 data-part="group-title" className="sticky top-0 z-10 border-b bg-background px-4 py-1.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-              {title} · {items.length}
-            </h2>
+          // An ungrouped list has the name of its view for title: the name tells it from another view's
+          <Panel key={id} id={groupBy === 'none' ? `none:${title}` : `${groupBy}:${id}`} title={title} count={items.length}>
             <ul>{items.map((i) => row(i, false))}</ul>
-          </section>
+          </Panel>
         )
       })}
     </div>

@@ -34,7 +34,7 @@ const DATA: [string, string, string][] = [
 
 const TOGGLES = [
   ['section', 'Agents section on tickets', 'The run, its stages and approval requests, under the ticket fields'],
-  ['tab', 'Agents tab in the sidebar', 'Your tickets an agent is working on, with a dot when one needs you'],
+  ['tab', 'Agents panel in the sidebar', 'Your tickets an agent is working on, above the timers, with a dot when one needs you'],
   ['notify', 'Notify me when an agent needs me', 'A Windows notification for approvals and failed runs'],
   ['button', 'Agents button next to Start working', 'Start a workflow on the ticket, in its worktree'],
   ['draft', 'Draft new tickets with Sprocket', 'In New ticket (Ctrl N): an agent drafts the fields from a sentence, and you review'],
@@ -85,7 +85,7 @@ function DefaultRow({
 }
 
 /**
- * Which workflow the Agents menu, the Agents tab and New ticket start for a ticket: its repository's (the Quick start
+ * Which workflow the Agents menu, the Agents panel and New ticket start for a ticket: its repository's (the Quick start
  * project it is worked in), else its Jira project's.
  */
 function ProjectDefaults() {
@@ -102,7 +102,7 @@ function ProjectDefaults() {
     <>
       <h3 className="mt-8 text-xs font-medium uppercase tracking-wide text-muted-foreground">Default workflows</h3>
       <p className="mt-1 text-xs text-muted-foreground">
-        Pre-selected in the ticket's Agents menu and in New ticket, and what dropping tickets on the Agents tab starts.
+        Pre-selected in the ticket's Agents menu and in New ticket, and what dropping tickets on the Agents panel starts.
         A ticket takes its repository's; without one, its Jira project's.
       </p>
       {!ready ? (
