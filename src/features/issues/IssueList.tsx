@@ -232,12 +232,13 @@ export function IssueList({
       onOpenSide={onOpenSide}
     />
   )
-  // A panel per group, each folding on its own: the open ones share the height of the list
+  // A panel per group, each folding on its own; the list scrolls as a whole, the titles sticking at the top
   return (
-    <div data-part="list" className="flex min-h-0 flex-auto flex-col">
+    <div data-part="list" className="min-h-0 flex-auto overflow-auto">
       {pinned.length > 0 && (
         <Panel
           id="pinned"
+          inScroll
           title="Pinned"
           count={pinned.length}
           icon={<Pin className="size-3 fill-current text-pin" aria-hidden="true" />}
@@ -250,7 +251,7 @@ export function IssueList({
         if (items.length === 0) return null
         return (
           // An ungrouped list has the name of its view for title: the name tells it from another view's
-          <Panel key={id} id={groupBy === 'none' ? `none:${title}` : `${groupBy}:${id}`} title={title} count={items.length}>
+          <Panel key={id} inScroll id={groupBy === 'none' ? `none:${title}` : `${groupBy}:${id}`} title={title} count={items.length}>
             <ul>{items.map((i) => row(i, false))}</ul>
           </Panel>
         )

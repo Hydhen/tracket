@@ -4,8 +4,9 @@ import { cn } from '@/lib/utils'
 import { usePanelOpen } from './panelStore'
 
 /**
- * A sidebar panel: a title that folds and unfolds it, and its content. The open panels of a column share its
- * height: each takes what its content needs and, when they do not all fit, they shrink together and scroll inside.
+ * A sidebar panel: a title that folds and unfolds it, and its content. By default the open panels of a column share
+ * its height: each takes what its content needs and, when they do not all fit, they shrink together and scroll
+ * inside. With `inScroll` the panel is one of several in a pane that scrolls as a whole: its title sticks at the top.
  */
 export function Panel({
   id,
@@ -15,6 +16,7 @@ export function Panel({
   icon,
   aside,
   titleProps,
+  inScroll = false,
   className,
   children,
 }: {
@@ -28,17 +30,19 @@ export function Panel({
   aside?: ReactNode
   /** Extra props for the title's row (a drop target, say) */
   titleProps?: React.HTMLAttributes<HTMLHeadingElement>
+  inScroll?: boolean
   className?: string
   children: ReactNode
 }) {
   const { open, toggle } = usePanelOpen(id, startOpen)
   return (
-    <section className={cn('flex min-h-0 flex-col', open ? 'shrink' : 'shrink-0', className)}>
+    <section className={cn(!inScroll && 'flex min-h-0 flex-col', !inScroll && (open ? 'shrink' : 'shrink-0'), className)}>
       <h2
         data-part="group-title"
         {...titleProps}
         className={cn(
           'flex shrink-0 items-center border-b bg-background text-xs font-medium uppercase tracking-wide text-muted-foreground',
+          inScroll && 'sticky top-0 z-10',
           titleProps?.className,
         )}
       >
@@ -56,7 +60,7 @@ export function Panel({
         </button>
         {aside}
       </h2>
-      {open && <div className="min-h-0 overflow-auto">{children}</div>}
+      {open && (inScroll ? children : <div className="min-h-0 overflow-auto">{children}</div>)}
     </section>
   )
 }
