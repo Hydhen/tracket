@@ -42,15 +42,10 @@ function AccountSettings({ session }: { session: Session }) {
   return (
     <div>
       <h3 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Account</h3>
-      <div className="mt-3 flex items-center gap-3">
-        {session.avatarUrl && <img src={session.avatarUrl} alt="" className="size-10 rounded-full" />}
-        <div className="min-w-0">
-          <div className="truncate text-sm font-medium">{session.displayName}</div>
-          <div className="truncate text-xs text-muted-foreground">{session.email}</div>
-          <div className="truncate text-xs text-muted-foreground">{session.site.replace('https://', '')}</div>
-        </div>
-      </div>
-      <p className="mt-3 text-sm text-muted-foreground">Signing out erases everything Tracket keeps on this computer.</p>
+      <p className="mt-1 text-sm text-muted-foreground">
+        Signed in as {session.displayName} ({session.email}) to {session.site.replace('https://', '')}. Signing out erases
+        everything Tracket keeps on this computer.
+      </p>
       <Button variant="outline" size="sm" className="mt-3" disabled={logout.isPending} onClick={() => setConfirming(true)}>
         {logout.isPending ? <Spinner /> : <LogOut className="size-3.5" />}
         Sign out
@@ -160,35 +155,50 @@ export function SettingsDialog({
         </div>
 
         <div className="flex min-h-0 flex-1">
-          <div
-            role="tablist"
-            aria-orientation="vertical"
-            aria-label="Settings categories"
-            className="flex w-48 shrink-0 flex-col gap-0.5 border-r bg-muted/30 p-2"
-          >
-            {CATEGORIES.map(({ id, label, icon: CategoryIcon }, at) => (
-              <button
-                key={id}
-                ref={(el) => {
-                  tabs.current[id] = el
-                }}
-                role="tab"
-                id={`settings-tab-${id}`}
-                aria-selected={category === id}
-                aria-controls="settings-panel"
-                tabIndex={category === id ? 0 : -1}
-                onClick={() => setCategory(id)}
-                onKeyDown={(e) => onTabKeyDown(e, at)}
-                className={cn(
-                  'flex items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/50',
-                  category === id ? 'bg-accent font-medium text-accent-foreground' : 'text-muted-foreground hover:bg-accent/60',
-                )}
-              >
-                <CategoryIcon className="size-4 shrink-0" />
-                {label}
-                {id === 'sprocket' && <span className="ml-auto text-[10px] font-semibold uppercase text-(--sp-accent)">New</span>}
-              </button>
-            ))}
+          <div className="flex w-48 shrink-0 flex-col border-r bg-muted/30">
+            <div
+              role="tablist"
+              aria-orientation="vertical"
+              aria-label="Settings categories"
+              className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-auto p-2"
+            >
+              {CATEGORIES.map(({ id, label, icon: CategoryIcon }, at) => (
+                <button
+                  key={id}
+                  ref={(el) => {
+                    tabs.current[id] = el
+                  }}
+                  role="tab"
+                  id={`settings-tab-${id}`}
+                  aria-selected={category === id}
+                  aria-controls="settings-panel"
+                  tabIndex={category === id ? 0 : -1}
+                  onClick={() => setCategory(id)}
+                  onKeyDown={(e) => onTabKeyDown(e, at)}
+                  className={cn(
+                    'flex items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/50',
+                    category === id ? 'bg-accent font-medium text-accent-foreground' : 'text-muted-foreground hover:bg-accent/60',
+                  )}
+                >
+                  <CategoryIcon className="size-4 shrink-0" />
+                  {label}
+                  {id === 'sprocket' && <span className="ml-auto text-[10px] font-semibold uppercase text-(--sp-accent)">New</span>}
+                </button>
+              ))}
+            </div>
+
+            {/* Who is signed in: a click goes to the account */}
+            <button
+              onClick={() => setCategory('account')}
+              title="Account"
+              className="flex items-center gap-2 border-t px-3 py-3 text-left outline-none hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-ring/50"
+            >
+              {session.avatarUrl && <img src={session.avatarUrl} alt="" className="size-7 shrink-0 rounded-full" />}
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm">{session.displayName}</span>
+                <span className="block truncate text-xs text-muted-foreground">{session.site.replace('https://', '')}</span>
+              </span>
+            </button>
           </div>
 
           <div
