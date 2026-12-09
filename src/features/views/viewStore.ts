@@ -55,6 +55,9 @@ export const viewQueryJql = (v: Pick<SavedView, 'mode' | 'filters' | 'jql'>) =>
 
 interface ViewsState {
   views: SavedView[]
+  /** Whether the sidebar has its row of views: off until it is turned on in Settings > Appearance */
+  shown: boolean
+  setShown: (shown: boolean) => void
   /** Adds the view, or replaces the one with its id */
   save: (view: SavedView) => void
   remove: (id: string) => void
@@ -93,6 +96,8 @@ export const useViews = create<ViewsState>()(
   persist(
     (set) => ({
       views: [],
+      shown: false,
+      setShown: (shown) => set({ shown }),
       save: (view) =>
         set((s) =>
           s.views.some((v) => v.id === view.id)
@@ -107,8 +112,11 @@ export const useViews = create<ViewsState>()(
       name: 'tracket-views',
       storage: persistStorage,
       version: 1,
-      partialize: (s) => ({ views: s.views }),
-      merge: (persisted, current) => ({ ...current, views: sanitize((persisted as { views?: unknown } | undefined)?.views) }),
+      partialize: (s) => ({ views: s.views, shown: s.shown }),
+      merge: (persisted, current) => {
+        const stored = persisted as { views?: unknown; shown?: unknown } | undefined
+        return { ...current, views: sanitize(stored?.views), shown: stored?.shown === true }
+      },
     },
   ),
 )

@@ -1,4 +1,5 @@
 import { Pencil, Plus } from 'lucide-react'
+import { Button } from '@/components/ui/button'
 import { useIssues } from '@/features/issues/useIssues'
 import { cn } from '@/lib/utils'
 import { MAX_VIEWS, viewQueryJql, type SavedView } from './viewStore'
@@ -14,7 +15,7 @@ function ViewChip({ view, selected, onPick }: { view: SavedView; selected: boole
       onClick={onPick}
       title={isError ? `${view.name}: Jira refused its JQL` : view.name}
       className={cn(
-        'inline-flex h-[26px] max-w-full items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium',
+        'inline-flex h-7 max-w-full items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium',
         selected ? 'border-foreground bg-accent text-foreground' : 'hover:bg-accent',
       )}
     >
@@ -24,7 +25,10 @@ function ViewChip({ view, selected, onPick }: { view: SavedView; selected: boole
   )
 }
 
-/** The sidebar's row of saved views: picking one lists what it finds; picking it again goes back to Open. */
+/**
+ * The sidebar's row of saved views, as tall as the row of tabs above it: picking one lists what it finds; picking it
+ * again goes back to Open. A + at the end of the row makes a new one.
+ */
 export function MyViews({
   views,
   activeId,
@@ -37,20 +41,15 @@ export function MyViews({
   onNew: () => void
 }) {
   return (
-    <div data-part="my-views" className="flex flex-wrap items-center gap-1.5 border-b px-4 py-2">
+    <div data-part="my-views" className="flex flex-wrap items-center gap-1.5 border-b px-4 py-1.5">
       <span className="mr-0.5 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">My views</span>
       {views.map((v) => (
         <ViewChip key={v.id} view={v} selected={v.id === activeId} onPick={() => onPick(v.id === activeId ? null : v.id)} />
       ))}
       {views.length < MAX_VIEWS && (
-        <button
-          type="button"
-          onClick={onNew}
-          className="inline-flex h-[26px] items-center gap-1 rounded-full border border-dashed px-2 text-xs text-muted-foreground hover:bg-accent hover:text-foreground"
-        >
-          <Plus className="size-3" />
-          New view
-        </button>
+        <Button variant="ghost" size="icon" className="ml-auto size-7" title="New view" aria-label="New view" onClick={onNew}>
+          <Plus className="size-3.5" />
+        </Button>
       )}
     </div>
   )

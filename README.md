@@ -36,7 +36,7 @@ Tracket only ever talks to the Jira site you sign in to.
 - **Timers** (the last panel of the sidebar, folded until you open it): every ticket you are timing, running ones first,
   with pause and resume on each. Folded, its title still shows how many tickets have a timer, the time on all of them
   and, while some run, a button that stops them all (the time is kept).
-- **My views**, under the tabs: lists of your own, made with chips (project, status, assignee, due date) or with JQL,
+- **My views** (off until you turn it on in Settings > Appearance > Sidebar), under the tabs: lists of your own, made with chips (project, status, assignee, due date) or with JQL,
   or from one of your starred Jira filters, grouped by status, assignee or project. The builder previews what Jira
   finds, and each view's chip says how many.
 - **Status rules** (Settings > Status rules): moving a ticket to In Progress assigns it to you, also when someone else
