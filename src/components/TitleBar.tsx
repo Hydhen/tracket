@@ -1,6 +1,8 @@
 import { getCurrentWindow } from '@tauri-apps/api/window'
-import { Copy, Minus, Square, X } from 'lucide-react'
+import { Copy, Minus, Settings, Square, X } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
+import { useSession } from '@/features/auth/useSession'
+import { useSettingsDialog } from '@/features/settings/settingsDialog'
 import { TimerNotch } from '@/features/timer/TimerNotch'
 import { cn } from '@/lib/utils'
 
@@ -47,11 +49,14 @@ function ControlButton({
 /**
  * The window has no native title bar (see `decorations` in tauri.conf.json): this is it. The bar drags
  * the window and maximises it on a double click (`data-tauri-drag-region`); its right end has the usual
- * three buttons.
+ * three buttons, with the settings cog and a divider before them.
  */
 export function TitleBar() {
   const [title, setTitle] = useState('Tracket')
   const [maximized, setMaximized] = useState(false)
+  // The settings are for someone signed in
+  const signedIn = !!useSession().data
+  const showSettings = useSettingsDialog((s) => s.show)
 
   useEffect(() => {
     if (!inTauri) return
@@ -86,6 +91,14 @@ export function TitleBar() {
       <TimerNotch />
 
       <div className="relative ml-auto flex h-full">
+        {signedIn && (
+          <>
+            <ControlButton label="Settings" onClick={() => showSettings()}>
+              <Settings className="size-4" />
+            </ControlButton>
+            <span aria-hidden className="my-2 w-px bg-border" />
+          </>
+        )}
         <ControlButton label="Minimize" onClick={() => void win.minimize()}>
           <Minus className="size-4" />
         </ControlButton>

@@ -1,6 +1,6 @@
 import { useIsFetching, useQueryClient } from '@tanstack/react-query'
 import { openUrl } from '@tauri-apps/plugin-opener'
-import { ChevronDown, ChevronRight, Columns2, Plus, RefreshCw, Rows2, Search, Settings, SquarePen } from 'lucide-react'
+import { ChevronDown, ChevronRight, Columns2, Plus, RefreshCw, Rows2, Search, SquarePen } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { useGroupRef } from 'react-resizable-panels'
 import { Spinner } from '@/components/Spinner'
@@ -17,6 +17,7 @@ import { TicketActionsContext } from '@/features/issues/ticketActions'
 import { useIssues, viewJql, type ListView } from '@/features/issues/useIssues'
 import { CommandPalette } from '@/features/search/CommandPalette'
 import { SettingsDialog } from '@/features/settings/SettingsDialog'
+import { useSettingsDialog } from '@/features/settings/settingsDialog'
 import { TimerChip } from '@/features/timer/TimerChip'
 import { TimersView } from '@/features/timer/TimersView'
 import { useTimerBadge } from '@/features/timer/useTimerBadge'
@@ -163,13 +164,8 @@ export function MainShell({ session }: { session: Session }) {
   // The New ticket dialog (Ctrl N)
   const [creating, setCreating] = useState(false)
   const agentActions = useAgentActions()
-  const [settingsOpen, setSettingsOpen] = useState(false)
-  // Set when the settings open from a ticket whose project has no repository yet
-  const [settingsProject, setSettingsProject] = useState<string>()
-  const openSettings = (project?: string) => {
-    setSettingsProject(project)
-    setSettingsOpen(true)
-  }
+  const settings = useSettingsDialog()
+  const openSettings = settings.show
 
   // Tickets opened from search that aren't in the current list
   const [extras, setExtras] = useState<IssueSummary[]>([])
@@ -528,9 +524,6 @@ export function MainShell({ session }: { session: Session }) {
               <div className="truncate text-sm">{session.displayName}</div>
               <div className="truncate text-xs text-muted-foreground">{session.site.replace('https://', '')}</div>
             </div>
-            <Button variant="ghost" size="icon" title="Settings" onClick={() => openSettings()}>
-              <Settings className="size-4" />
-            </Button>
           </div>
         </aside>
 
@@ -739,7 +732,7 @@ export function MainShell({ session }: { session: Session }) {
           />
         )}
 
-        {settingsOpen && <SettingsDialog linkProject={settingsProject} site={session.site.replace('https://', '')} onClose={() => setSettingsOpen(false)} />}
+        {settings.open && <SettingsDialog linkProject={settings.project} site={session.site.replace('https://', '')} onClose={settings.hide} />}
 
         {palette && (
           <CommandPalette
