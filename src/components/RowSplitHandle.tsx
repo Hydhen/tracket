@@ -2,7 +2,7 @@ import type { KeyboardEvent, PointerEvent } from 'react'
 import { cn } from '@/lib/utils'
 
 /**
- * The divider between two panes one above the other: drag it (`onStart`, then `onMove` with the pointer's height, then
+ * The divider between two panes one above the other, a plain line with a taller target: drag it (`onStart`, then `onMove` with the pointer's height, then
  * `onEnd`), move it with the arrow keys (`onNudge`: 1 to grow the lower pane, -1 to shrink it), or double-click it to
  * start over (`onReset`). When it is not `enabled` it is only a line.
  */
@@ -50,10 +50,6 @@ export function RowSplitHandle({
         // A taller target than the line itself
         enabled && 'cursor-row-resize touch-none after:absolute after:inset-x-0 after:-top-1 after:h-2',
       )}
-    >
-      {enabled && (
-        <div className="pointer-events-none absolute left-1/2 top-1/2 z-10 h-1.5 w-10 -translate-x-1/2 -translate-y-1/2 rounded-full bg-muted-foreground/40" />
-      )}
-    </div>
+    />
   )
 }
