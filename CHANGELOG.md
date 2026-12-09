@@ -1,5 +1,23 @@
 # tracket
 
+## 0.11.0
+
+### Minor Changes
+
+- [#38](https://github.com/Hydhen/tracket/pull/38) [`4cc3c42`](https://github.com/Hydhen/tracket/commit/4cc3c42246eb03b07d8516aedeb0fc2b77b8ad9d) Thanks [@Hydhen](https://github.com/Hydhen)! - The sidebar's Agents tab becomes an Agents panel at the bottom, above the timers: folded until you open it, it lists the tickets an agent works on, and dropping tickets on its title still starts their default workflow. The groups of the ticket list (Pinned, In progress, In review…) can be folded too, and the list and the Agents panel, when it is open, share the sidebar's height 50/50, with a divider to drag (double-click it to even them out); what you fold is remembered.
+
+- [#36](https://github.com/Hydhen/tracket/pull/36) [`0d4c386`](https://github.com/Hydhen/tracket/commit/0d4c3861eb5e465b5246a3faefa5332029826e43) Thanks [@Hydhen](https://github.com/Hydhen)! - Ctrl+M on an open ticket starts a new comment: the Comments section opens, the new comment takes the focus and is scrolled into view. With the ticket in both the main and the side view, it goes to the one you used last.
+
+- [#38](https://github.com/Hydhen/tracket/pull/38) [`4cc3c42`](https://github.com/Hydhen/tracket/commit/4cc3c42246eb03b07d8516aedeb0fc2b77b8ad9d) Thanks [@Hydhen](https://github.com/Hydhen)! - The Settings cog moves from the bottom of the sidebar to the title bar, next to the window buttons, and Ctrl+, opens (and closes) the settings. Who you are signed in as is now at the bottom of the settings instead of the bottom of the sidebar.
+
+### Patch Changes
+
+- [#42](https://github.com/Hydhen/tracket/pull/42) [`9c01eaa`](https://github.com/Hydhen/tracket/commit/9c01eaa21320a7da6605d5856a6df5af2d193cf2) Thanks [@Hydhen](https://github.com/Hydhen)! - On a ticket's row, the agent's state (Needs you, Agent running, Run failed) now sticks to the right side, next to the due date.
+
+- [#39](https://github.com/Hydhen/tracket/pull/39) [`a0d8fd3`](https://github.com/Hydhen/tracket/commit/a0d8fd35b6130288e3bfe0b6ee71a1e6ab6d7227) Thanks [@Hydhen](https://github.com/Hydhen)! - Folding or unfolding a group of the ticket list (Pinned, In progress, In review…) now slides instead of jumping, and so does the Agents panel above the timers.
+
+- [#43](https://github.com/Hydhen/tracket/pull/43) [`eb53680`](https://github.com/Hydhen/tracket/commit/eb536805742f6758917f9de1616a7c189d9445e5) Thanks [@Hydhen](https://github.com/Hydhen)! - The search and the New ticket button move from the top of the sidebar to the title bar, after the name.
+
 ## 0.10.0
 
 ### Minor Changes
