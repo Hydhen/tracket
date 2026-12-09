@@ -39,7 +39,7 @@ Tracket only ever talks to the Jira site you sign in to.
 - **Status rules** (Settings > Status rules): moving a ticket to In Progress assigns it to you, also when someone else
   has it. The status menu says so before you pick, and Undo gives the ticket back. You can change the statuses, keep
   it to unassigned tickets, or turn it off.
-- **New ticket** (Ctrl N, or the button next to the search): pick the project, the type and the repository it is worked
+- **New ticket** (Ctrl N, or the button next to the search, in the title bar): pick the project, the type and the repository it is worked
   in (Automatic: the one linked to its Jira project), write it, create it in Jira.
   With Sprocket, you can write a sentence instead and let an agent draft it (see below).
 - **New comment** (Ctrl M, on an open ticket): opens the Comments section on a new comment, with the focus in it and

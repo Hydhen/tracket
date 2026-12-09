@@ -1,7 +1,8 @@
 import { getCurrentWindow } from '@tauri-apps/api/window'
-import { Copy, Minus, Settings, Square, X } from 'lucide-react'
+import { Copy, Minus, Search, Settings, Square, SquarePen, X } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { useSession } from '@/features/auth/useSession'
+import { useShell } from '@/features/main/shellStore'
 import { useSettingsDialog } from '@/features/settings/settingsStore'
 import { TimerNotch } from '@/features/timer/TimerNotch'
 import { cn } from '@/lib/utils'
@@ -57,6 +58,8 @@ export function TitleBar() {
   // The settings are for someone signed in
   const signedIn = !!useSession().data
   const showSettings = useSettingsDialog((s) => s.show)
+  const setPalette = useShell((s) => s.setPalette)
+  const setCreating = useShell((s) => s.setCreating)
 
   useEffect(() => {
     if (!inTauri) return
@@ -87,6 +90,31 @@ export function TitleBar() {
           {title}
         </span>
       </div>
+
+      {signedIn && (
+        // Search and New ticket, after the name; the bar's height is the window controls' and does not change.
+        // New ticket is flat like the cog and the window buttons, but next to the search it goes with.
+        <div className="ml-4 flex min-w-0 max-w-md flex-1 items-center gap-1 self-stretch">
+          <button
+            type="button"
+            onClick={() => setPalette('open')}
+            title="Search tickets (Ctrl K)"
+            className="flex h-6 min-w-0 flex-1 items-center gap-2 rounded-md bg-muted/60 px-2.5 text-left text-xs text-muted-foreground hover:bg-accent"
+          >
+            <Search className="size-3.5 shrink-0" />
+            <span className="truncate">Search tickets…</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setCreating(true)}
+            title="New ticket (Ctrl N)"
+            aria-label="New ticket"
+            className="flex w-9 shrink-0 items-center justify-center self-stretch text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+          >
+            <SquarePen className="size-4" />
+          </button>
+        </div>
+      )}
 
       <TimerNotch />
 
