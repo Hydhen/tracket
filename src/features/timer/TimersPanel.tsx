@@ -1,10 +1,12 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { Pause, Play, Square } from 'lucide-react'
+import { Pause, Play, Square, Timer as TimerIcon } from 'lucide-react'
 import { Spinner } from '@/components/Spinner'
 import { Icon } from '@/features/issues/IssueList'
+import { Panel } from '@/features/issues/Panel'
 import { StatusPill } from '@/features/issues/StatusPill'
 import { TicketKey } from '@/features/issues/TicketKey'
 import { api, type ApiError, type IssueList, type IssueSummary } from '@/lib/api'
+import type { CSSProperties } from 'react'
 import { cn } from '@/lib/utils'
 import { formatClock } from './duration'
 import { RecordingDot } from './RecordingDot'
@@ -82,15 +84,23 @@ function TimerRow({
   )
 }
 
-/** Every ticket that has a timer, running ones first, with a way to stop them all. */
-export function TimersView({
+/**
+ * The sidebar's Timers panel, the last one: every ticket that has a timer, running ones first. Folded, its title still
+ * says what is running: the count, the time on all the timers, and a button that stops them (the time is kept).
+ */
+export function TimersPanel({
   selectedKey,
   sideKey,
   onOpen,
+  className,
+  style,
 }: {
   selectedKey: string | undefined
   sideKey: string | undefined
   onOpen: (issue: IssueSummary, side: boolean) => void
+  /** How tall it is, from whoever lays it out */
+  className?: string
+  style?: CSSProperties
 }) {
   const timers = useTimers((s) => s.timers)
   const pauseAll = useTimers((s) => s.pauseAll)
@@ -110,52 +120,69 @@ export function TimersView({
 
   const runningCount = keys.filter((k) => isRunning(timers[k])).length
   const now = useNow(runningCount > 0)
-
-  if (keys.length === 0) {
-    return (
-      <div className="flex flex-1 flex-col items-center justify-center gap-2 p-6 text-center text-sm text-muted-foreground">
-        <p>No timers yet.</p>
-        <p className="text-xs">Start one from a ticket, and every ticket you're timing shows up here.</p>
-      </div>
-    )
-  }
+  const total = keys.reduce((sum, k) => sum + elapsedOf(timers[k], now), 0)
+  const running = runningCount > 0
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <div className={cn('flex items-center gap-2 border-b px-4 py-2', runningCount > 0 && 'bg-alert-bg')}>
-        {runningCount > 0 && <RecordingDot label="Timers running" />}
-        <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-          {runningCount} running · {keys.length - runningCount} paused
-        </span>
-        <button
-          onClick={pauseAll}
-          disabled={runningCount === 0}
-          title="Stop all running timers (the time is kept)"
-          aria-label="Stop all running timers"
-          className="ml-auto flex items-center gap-1.5 rounded border border-alert-line px-2 py-1 text-xs font-medium text-alert hover:bg-alert-bg-hover disabled:pointer-events-none disabled:opacity-40"
-        >
-          <Square className="size-3 fill-current" />
-          Stop all
-        </button>
-      </div>
-
-      {issues.error && !issues.data && <p className="border-b px-4 py-2 text-xs text-destructive">{issues.error.message}</p>}
-
-      <ul className="flex-1 overflow-auto">
-        {keys.map((key) => (
-          <TimerRow
-            key={key}
-            issueKey={key}
-            issue={issues.data?.issues.find((i) => i.key === key)}
-            timer={timers[key]}
-            now={now}
-            selected={key === selectedKey}
-            inSide={key === sideKey}
-            loading={issues.isFetching}
-            onOpen={onOpen}
-          />
-        ))}
-      </ul>
-    </div>
+    <Panel
+      id="timers"
+      title="Timers"
+      count={keys.length > 0 ? keys.length : undefined}
+      startOpen={false}
+      // The last of the sidebar: nothing below it needs a line under its title
+      borderWhenClosed={false}
+      className={className}
+      style={style}
+      icon={running ? <RecordingDot label="Timers running" /> : <TimerIcon className="size-3.5 shrink-0" aria-hidden />}
+      titleProps={{
+        title: 'Every ticket you are timing',
+        className: cn(running && 'bg-alert-bg text-alert'),
+      }}
+      aside={
+        keys.length > 0 && (
+          <>
+            <span data-part="clock" data-running={running} className="shrink-0 pr-3 normal-case tabular-nums tracking-normal" title="Total across all timers">
+              {formatClock(total)}
+            </span>
+            {running && (
+              <button
+                onClick={pauseAll}
+                title="Stop all running timers (the time is kept)"
+                aria-label="Stop all running timers"
+                className="flex h-full items-center px-3 text-alert hover:bg-alert-bg-hover"
+              >
+                <Square className="size-3.5 fill-current" />
+              </button>
+            )}
+          </>
+        )
+      }
+    >
+      {keys.length === 0 ? (
+        <div className="flex flex-col items-center justify-center gap-2 p-6 text-center text-sm text-muted-foreground">
+          <p>No timers yet.</p>
+          <p className="text-xs">Start one from a ticket, and every ticket you're timing shows up here.</p>
+        </div>
+      ) : (
+        <>
+          {issues.error && !issues.data && <p className="border-b px-4 py-2 text-xs text-destructive">{issues.error.message}</p>}
+          <ul>
+            {keys.map((key) => (
+              <TimerRow
+                key={key}
+                issueKey={key}
+                issue={issues.data?.issues.find((i) => i.key === key)}
+                timer={timers[key]}
+                now={now}
+                selected={key === selectedKey}
+                inSide={key === sideKey}
+                loading={issues.isFetching}
+                onOpen={onOpen}
+              />
+            ))}
+          </ul>
+        </>
+      )}
+    </Panel>
   )
 }

@@ -55,6 +55,7 @@ export function Panel({
   }, [inScroll])
   return (
     <section
+      data-panel={id}
       className={cn(!inScroll && 'flex flex-col', className)}
       style={{ ...(!inScroll && { minHeight: titleHeight }), ...style }}
     >

@@ -1,12 +1,11 @@
 import { useIsFetching, useQueryClient } from '@tanstack/react-query'
 import { openUrl } from '@tauri-apps/plugin-opener'
 import { ChevronDown, ChevronRight, Columns2, Plus, RefreshCw, Rows2 } from 'lucide-react'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { useGroupRef } from 'react-resizable-panels'
 import { Spinner } from '@/components/Spinner'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { Button } from '@/components/ui/button'
-import { RowSplitHandle } from '@/components/RowSplitHandle'
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@/components/ui/resizable'
 import { AssignPicker } from '@/features/assign/AssignPicker'
 import { BoardView } from '@/features/board/BoardView'
@@ -20,9 +19,8 @@ import { CommandPalette } from '@/features/search/CommandPalette'
 import { SettingsDialog } from '@/features/settings/SettingsDialog'
 import { useSettingsDialog } from '@/features/settings/settingsStore'
 import { useShell } from './shellStore'
-import { usePanelOpen } from '@/features/issues/panelStore'
-import { TimerChip } from '@/features/timer/TimerChip'
-import { TimersView } from '@/features/timer/TimersView'
+import { TimersPanel } from '@/features/timer/TimersPanel'
+import { SidebarStack, type Slot } from './SidebarStack'
 import { useTimerBadge } from '@/features/timer/useTimerBadge'
 import { useUpdates } from '@/features/update/updateStore'
 import { UpdateNotice } from '@/features/update/UpdateNotice'
@@ -53,10 +51,9 @@ const VIEW_KEY = 'tracket-view'
 const ISSUE_KEY = /^[A-Z][A-Z0-9_]*-\d+$/
 
 /**
- * 'timers' has no tab: the sidebar's timer summary leads to it, and it isn't restored on launch.
  * 'board' puts a Jira board in the main pane, with the Open list kept in the sidebar to take tickets into.
  */
-type View = ListView | 'tree' | 'board' | 'timers' | `view:${string}`
+type View = ListView | 'tree' | 'board' | `view:${string}`
 
 const VIEWS: { id: View; label: string; empty: string }[] = [
   { id: 'open', label: 'Open', empty: 'Nothing assigned to you. Enjoy the quiet.' },
@@ -113,11 +110,10 @@ export function MainShell({ session }: { session: Session }) {
   // Double-clicking the divider between the main and side views evens them out
   const splitRef = useGroupRef()
   const isTree = view === 'tree'
-  const isTimers = view === 'timers'
   const isBoard = view === 'board'
   // The board's sidebar is the Open list, to take tickets into
-  const isList = !isTree && !isTimers
-  // The tree and the timers have their own data; the open list still backs search suggestions and the key prefix
+  const isList = !isTree
+  // The tree has its own data; the open list still backs search suggestions and the key prefix
   const mainQuery = useIssues(viewJql(view === 'closed' ? 'closed' : 'open'))
   // An open view has its own list; the Open list still backs everything else
   const viewQuery = useIssues(activeView ? viewQueryJql(activeView) : '', !!activeView)
@@ -149,7 +145,7 @@ export function MainShell({ session }: { session: Session }) {
     setView(next)
     setSideKey(undefined)
     try {
-      if (next !== 'timers') appStorage.setItem(VIEW_KEY, next)
+      appStorage.setItem(VIEW_KEY, next)
     } catch {
       // the choice still applies for this session
     }
@@ -162,13 +158,6 @@ export function MainShell({ session }: { session: Session }) {
   const { palette, setPalette, creating, setCreating } = useShell()
   const agentActions = useAgentActions()
   const settings = useSettingsDialog()
-  // Whether the Agents panel is open: it then shares the sidebar with the tickets, and the divider between them moves
-  const agentsOpen = usePanelOpen('agents', false).open
-  // How much of that space the agents take, in percent: half to start with, and again when the divider is double-clicked
-  const [agentsShare, setAgentsShare] = useState(50)
-  const setShare = (percent: number) => setAgentsShare(Math.min(85, Math.max(10, percent)))
-  const [splitting, setSplitting] = useState(false)
-  const sidebarSplit = useRef<HTMLDivElement>(null)
   const openSettings = settings.show
 
   // Tickets opened from search that aren't in the current list
@@ -330,8 +319,8 @@ export function MainShell({ session }: { session: Session }) {
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [])
 
-  // Under the tickets, above the timers; the agents' own tickets, folded until opened
-  const agentsPanel = (
+  // The panels under the tickets: the agents' own tickets, and the timers, each folded until opened
+  const agentsPanel = ({ className, style }: Slot) => (
     <AgentsPanel
       tickets={agentsTickets.listed}
       needsYou={agentsTickets.needsYou}
@@ -341,9 +330,17 @@ export function MainShell({ session }: { session: Session }) {
       onOpenSide={setSideKey}
       dragged={moves.dragging.size > 0 ? overlay.issues : null}
       onDropped={overlay.close}
-      // Its height slides between its title's and its share; not while the divider is dragged, which must keep up
-      className={cn('shrink-0 grow-0', !splitting && 'transition-[flex-basis] duration-200 ease-out motion-reduce:transition-none')}
-      style={{ flexBasis: agentsOpen ? `${agentsShare}%` : 0 }}
+      className={className}
+      style={style}
+    />
+  )
+  const timersPanel = ({ className, style }: Slot) => (
+    <TimersPanel
+      selectedKey={selected?.key}
+      sideKey={side?.key}
+      onOpen={(issue, inSide) => openFromTree(issue, inSide)}
+      className={className}
+      style={style}
     />
   )
 
@@ -351,13 +348,7 @@ export function MainShell({ session }: { session: Session }) {
   const ticketsPane = (
     <>
       <div className="relative flex min-h-0 flex-auto flex-col">
-      {isTimers ? (
-        <TimersView
-          selectedKey={selected?.key}
-          sideKey={side?.key}
-          onOpen={(issue, inSide) => openFromTree(issue, inSide)}
-        />
-      ) : isTree ? (
+      {isTree ? (
         rootsQuery.error && !rootsQuery.data ? (
           <Message>
             <p className="text-destructive">{rootsQuery.error.message}</p>
@@ -484,18 +475,16 @@ export function MainShell({ session }: { session: Session }) {
                 <Plus className="size-3.5" />
               </Button>
             )}
-            {!isTimers && (
-              <Button
-                variant="ghost"
-                size="icon"
-                className={cn('size-7', !isTree && 'ml-auto')}
-                title="Refresh"
-                onClick={() => (isTree ? refreshTree() : refetch())}
-                disabled={isTree ? treeFetching : isFetching}
-              >
-                <RefreshCw className={cn('size-3.5', (isTree ? treeFetching : isFetching) && 'animate-spin')} />
-              </Button>
-            )}
+            <Button
+              variant="ghost"
+              size="icon"
+              className={cn('size-7', !isTree && 'ml-auto')}
+              title="Refresh"
+              onClick={() => (isTree ? refreshTree() : refetch())}
+              disabled={isTree ? treeFetching : isFetching}
+            >
+              <RefreshCw className={cn('size-3.5', (isTree ? treeFetching : isFetching) && 'animate-spin')} />
+            </Button>
           </div>
 
           {isList && !isBoard && (
@@ -523,30 +512,7 @@ export function MainShell({ session }: { session: Session }) {
             </div>
           )}
 
-          {/*
-            The tickets and, below them, the Agents panel. Open, the panel takes a share of the height (half to start
-            with) that the divider changes; folded, it slides down to its title. Both are one structure, so that the
-            sliding is a transition of the panel's height.
-          */}
-          <div ref={sidebarSplit} className="flex min-h-0 flex-1 flex-col">
-            <div className="flex min-h-0 flex-1 flex-col">{ticketsPane}</div>
-            {agentsShown && (
-              <>
-                <RowSplitHandle
-                  enabled={agentsOpen}
-                  container={sidebarSplit}
-                  onShare={setShare}
-                  onNudge={(step) => setShare(agentsShare + step)}
-                  onReset={() => setAgentsShare(50)}
-                  onDragging={setSplitting}
-                />
-                {agentsPanel}
-              </>
-            )}
-          </div>
-
-          <TimerChip active={isTimers} onOpen={() => changeView('timers')} />
-
+          <SidebarStack tickets={ticketsPane} agents={agentsShown ? agentsPanel : undefined} timers={timersPanel} />
         </aside>
 
         {/* Re-keyed when the side view opens/closes so the split starts at 50% / 50% */}
