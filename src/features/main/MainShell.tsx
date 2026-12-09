@@ -184,6 +184,10 @@ export function MainShell({ session }: { session: Session }) {
   const selected = isBoard
     ? undefined
     : (known.find((i) => i.key === selectedKey) ?? (isList ? (pinned[0] ?? listed[0]) : undefined))
+  // A ticket shown only because it is first in the list stays shown: pinning (which reorders the list) or any other
+  // change of the list must not move the main view to another ticket, nor take the side view's ticket from it
+  // (adjusted while rendering, so the other ticket never shows first)
+  if (selected && selected.key !== selectedKey) setSelectedKey(selected.key)
   // The side view only shows while its issue is known and differs from the main one
   const side = known.find((i) => i.key === sideKey && i.key !== selected?.key)
 
