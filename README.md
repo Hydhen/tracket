@@ -30,8 +30,9 @@ Tracket only ever talks to the Jira site you sign in to.
   reorder by dragging. The Open list shows every pinned ticket, also one assigned to someone else; a view shows the
   pinned tickets it finds.
 - **Panels**: each group of the list (Pinned, In progress, In review…) and the Agents panel folds and unfolds on its
-  title, and Tracket remembers which. The groups scroll together as one list, which shares the sidebar's height with the
-  Agents panel when that is open; the timers stay at the bottom.
+  title, and Tracket remembers which. The groups scroll together as one list. With the Agents panel open, the two share the
+  sidebar's height 50/50: drag the divider between them to resize, double-click it to go back to 50/50. The timers
+  stay at the bottom.
 - **My views**, under the tabs: lists of your own, made with chips (project, status, assignee, due date) or with JQL,
   or from one of your starred Jira filters, grouped by status, assignee or project. The builder previews what Jira
   finds, and each view's chip says how many.

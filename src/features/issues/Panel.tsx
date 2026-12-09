@@ -64,7 +64,7 @@ export function Panel({
         </button>
         {aside}
       </h2>
-      {open && (inScroll ? children : <div className="min-h-0 overflow-auto">{children}</div>)}
+      {open && (inScroll ? children : <div className="min-h-0 flex-auto overflow-auto">{children}</div>)}
     </section>
   )
 }

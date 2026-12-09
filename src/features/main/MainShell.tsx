@@ -18,6 +18,7 @@ import { useIssues, viewJql, type ListView } from '@/features/issues/useIssues'
 import { CommandPalette } from '@/features/search/CommandPalette'
 import { SettingsDialog } from '@/features/settings/SettingsDialog'
 import { useSettingsDialog } from '@/features/settings/settingsStore'
+import { usePanelOpen } from '@/features/issues/panelStore'
 import { TimerChip } from '@/features/timer/TimerChip'
 import { TimersView } from '@/features/timer/TimersView'
 import { useTimerBadge } from '@/features/timer/useTimerBadge'
@@ -161,6 +162,9 @@ export function MainShell({ session }: { session: Session }) {
   const [creating, setCreating] = useState(false)
   const agentActions = useAgentActions()
   const settings = useSettingsDialog()
+  // Whether the Agents panel is open: it then shares the sidebar with the tickets, and the divider between them moves
+  const agentsOpen = usePanelOpen('agents', false).open
+  const agentsSplit = useGroupRef()
   const openSettings = settings.show
 
   // Tickets opened from search that aren't in the current list
@@ -322,6 +326,118 @@ export function MainShell({ session }: { session: Session }) {
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [])
 
+  // Under the tickets, above the timers; the agents' own tickets, folded until opened
+  const agentsPanel = (
+    <AgentsPanel
+      tickets={agentsTickets.listed}
+      needsYou={agentsTickets.needsYou}
+      selectedKey={selected?.key}
+      sideKey={side?.key}
+      onSelect={isBoard ? setSideKey : select}
+      onOpenSide={setSideKey}
+      dragged={moves.dragging.size > 0 ? overlay.issues : null}
+      onDropped={overlay.close}
+    />
+  )
+
+  // The tickets of the sidebar: its list, and the notice when a refresh failed
+  const ticketsPane = (
+    <>
+      <div className="relative flex min-h-24 flex-auto flex-col">
+      {isTimers ? (
+        <TimersView
+          selectedKey={selected?.key}
+          sideKey={side?.key}
+          onOpen={(issue, inSide) => openFromTree(issue, inSide)}
+        />
+      ) : isTree ? (
+        rootsQuery.error && !rootsQuery.data ? (
+          <Message>
+            <p className="text-destructive">{rootsQuery.error.message}</p>
+            <Button variant="outline" size="sm" onClick={() => rootsQuery.refetch()}>
+              Retry
+            </Button>
+          </Message>
+        ) : (
+          <IssueTree
+            roots={tree.roots}
+            rootIssues={rootsQuery.data?.issues ?? []}
+            loading={rootsQuery.isFetching}
+            expanded={tree.expanded}
+            selectedKey={selected?.key}
+            sideKey={side?.key}
+            onToggle={tree.toggle}
+            onSelect={(issue) => openFromTree(issue, false)}
+            onOpenSide={(issue) => openFromTree(issue, true)}
+            onRemoveRoot={tree.removeRoot}
+            onAdd={() => setPalette('tree')}
+          />
+        )
+      ) : isPending ? (
+        <Message>
+          <Spinner className="size-5" />
+        </Message>
+      ) : error && !data ? (
+        <Message>
+          <p className="text-destructive">{error.message}</p>
+          <Button variant="outline" size="sm" onClick={() => refetch()}>
+            Retry
+          </Button>
+        </Message>
+      ) : listed.length === 0 && pinned.length === 0 ? (
+        <Message>{activeView ? 'No tickets match this view.' : VIEWS.find((v) => v.id === view)?.empty}</Message>
+      ) : (
+        <div className={cn('flex min-h-0 flex-auto flex-col', isPlaceholderData && 'opacity-50')}>
+          <IssueList
+            issues={listed}
+            pinned={pinned}
+            groupBy={activeView?.groupBy}
+            label={activeView?.name}
+            selectedKey={selected?.key}
+            sideKey={side?.key}
+            // The board has the main pane: a ticket of the list opens beside it
+            onSelect={isBoard ? setSideKey : select}
+            onOpenSide={setSideKey}
+          />
+        </div>
+      )}
+
+      {boardDrag.active && (
+        <div
+          onDragOver={(e) => {
+            e.preventDefault() // makes the list a valid drop target
+            e.dataTransfer.dropEffect = 'move'
+            setDropHover(true)
+          }}
+          onDragLeave={(e) => {
+            // Leaving for a child doesn't count
+            if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDropHover(false)
+          }}
+          onDrop={(e) => {
+            e.preventDefault()
+            setDropHover(false)
+            boardDrag.drop()
+          }}
+          className={cn(
+            'absolute inset-0 z-10 flex items-center justify-center border-2 border-dashed bg-background/80 p-6 text-center text-sm font-medium backdrop-blur-[2px] transition-colors',
+            dropHover ? 'border-primary bg-primary/10 text-foreground' : 'border-muted-foreground/40 text-muted-foreground',
+          )}
+        >
+          <span data-part="drop-hint" className="pointer-events-none">
+            Drop to assign to you
+          </span>
+        </div>
+      )}
+      </div>
+
+      {isList && error && data && (
+        <div className="border-t bg-destructive/10 px-4 py-1.5 text-xs text-destructive">
+          Couldn't refresh: {error.message}
+        </div>
+      )}
+    </>
+  )
+
   return (
     <TicketActionsContext.Provider value={{ openInSide: (key) => openByKey(key, true), linkRepo: openSettings }}>
     <TicketMovesContext.Provider value={moves}>
@@ -419,111 +535,28 @@ export function MainShell({ session }: { session: Session }) {
             </div>
           )}
 
-          {/* Shares the height with the Agents panel below: each takes what it needs, and they shrink together */}
-          <div className="relative flex min-h-24 flex-auto flex-col">
-          {isTimers ? (
-            <TimersView
-              selectedKey={selected?.key}
-              sideKey={side?.key}
-              onOpen={(issue, inSide) => openFromTree(issue, inSide)}
-            />
-          ) : isTree ? (
-            rootsQuery.error && !rootsQuery.data ? (
-              <Message>
-                <p className="text-destructive">{rootsQuery.error.message}</p>
-                <Button variant="outline" size="sm" onClick={() => rootsQuery.refetch()}>
-                  Retry
-                </Button>
-              </Message>
-            ) : (
-              <IssueTree
-                roots={tree.roots}
-                rootIssues={rootsQuery.data?.issues ?? []}
-                loading={rootsQuery.isFetching}
-                expanded={tree.expanded}
-                selectedKey={selected?.key}
-                sideKey={side?.key}
-                onToggle={tree.toggle}
-                onSelect={(issue) => openFromTree(issue, false)}
-                onOpenSide={(issue) => openFromTree(issue, true)}
-                onRemoveRoot={tree.removeRoot}
-                onAdd={() => setPalette('tree')}
-              />
-            )
-          ) : isPending ? (
-            <Message>
-              <Spinner className="size-5" />
-            </Message>
-          ) : error && !data ? (
-            <Message>
-              <p className="text-destructive">{error.message}</p>
-              <Button variant="outline" size="sm" onClick={() => refetch()}>
-                Retry
-              </Button>
-            </Message>
-          ) : listed.length === 0 && pinned.length === 0 ? (
-            <Message>{activeView ? 'No tickets match this view.' : VIEWS.find((v) => v.id === view)?.empty}</Message>
+          {/* Open, the Agents panel shares the height with the tickets, 50/50 until the handle is dragged (double-click: back to 50/50) */}
+          {agentsShown && agentsOpen ? (
+            <ResizablePanelGroup groupRef={agentsSplit} orientation="vertical" className="min-h-0 flex-1">
+              <ResizablePanel id="tickets" defaultSize="50%" minSize="15%">
+                <div className="flex h-full min-h-0 flex-col">{ticketsPane}</div>
+              </ResizablePanel>
+              <ResizableHandle withHandle onDoubleClick={() => agentsSplit.current?.setLayout({ tickets: 50, agents: 50 })} />
+              <ResizablePanel id="agents" defaultSize="50%" minSize="8%">
+                <div className="flex h-full min-h-0 flex-col">
+                  {agentsPanel}
+                </div>
+              </ResizablePanel>
+            </ResizablePanelGroup>
           ) : (
-            <div className={cn('flex min-h-0 flex-auto flex-col', isPlaceholderData && 'opacity-50')}>
-              <IssueList
-                issues={listed}
-                pinned={pinned}
-                groupBy={activeView?.groupBy}
-                label={activeView?.name}
-                selectedKey={selected?.key}
-                sideKey={side?.key}
-                // The board has the main pane: a ticket of the list opens beside it
-                onSelect={isBoard ? setSideKey : select}
-                onOpenSide={setSideKey}
-              />
-            </div>
-          )}
-
-          {boardDrag.active && (
-            <div
-              onDragOver={(e) => {
-                e.preventDefault() // makes the list a valid drop target
-                e.dataTransfer.dropEffect = 'move'
-                setDropHover(true)
-              }}
-              onDragLeave={(e) => {
-                // Leaving for a child doesn't count
-                if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDropHover(false)
-              }}
-              onDrop={(e) => {
-                e.preventDefault()
-                setDropHover(false)
-                boardDrag.drop()
-              }}
-              className={cn(
-                'absolute inset-0 z-10 flex items-center justify-center border-2 border-dashed bg-background/80 p-6 text-center text-sm font-medium backdrop-blur-[2px] transition-colors',
-                dropHover ? 'border-primary bg-primary/10 text-foreground' : 'border-muted-foreground/40 text-muted-foreground',
+            <>
+              {ticketsPane}
+              {agentsShown && (
+                <div className="border-t">
+                  {agentsPanel}
+                </div>
               )}
-            >
-              <span data-part="drop-hint" className="pointer-events-none">
-                Drop to assign to you
-              </span>
-            </div>
-          )}
-          </div>
-
-          {isList && error && data && (
-            <div className="border-t bg-destructive/10 px-4 py-1.5 text-xs text-destructive">
-              Couldn't refresh: {error.message}
-            </div>
-          )}
-
-          {agentsShown && (
-            <AgentsPanel
-              tickets={agentsTickets.listed}
-              needsYou={agentsTickets.needsYou}
-              selectedKey={selected?.key}
-              sideKey={side?.key}
-              onSelect={isBoard ? setSideKey : select}
-              onOpenSide={setSideKey}
-              dragged={moves.dragging.size > 0 ? overlay.issues : null}
-              onDropped={overlay.close}
-            />
+            </>
           )}
 
           <TimerChip active={isTimers} onOpen={() => changeView('timers')} />

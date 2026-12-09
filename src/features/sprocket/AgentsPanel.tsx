@@ -63,7 +63,7 @@ export function AgentsPanel({
       startOpen={false}
       // The timers below have a line of their own
       borderWhenClosed={false}
-      className="max-h-1/2 border-t"
+      className="h-full"
       icon={
         needsYou ? (
           <span role="img" aria-label="An agent needs you" className="size-1.5 shrink-0 rounded-full" style={{ background: 'var(--sp-lit)' }} />
