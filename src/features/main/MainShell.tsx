@@ -101,9 +101,11 @@ export function MainShell({ session }: { session: Session }) {
   const [savedView, setView] = useState(loadView)
   // The Agents panel exists only while signed in to Sprocket (and not turned off in the settings)
   const agentsShown = useAgentsTabShown()
-  // A saved view of the sidebar ("My views"); one deleted since leaves the Open list
+  // A saved view of the sidebar ("My views", which Settings > Appearance turns on); one deleted since, or the whole
+  // feature turned off, leaves the Open list
   const views = useViews((s) => s.views)
-  const activeView = views.find((v) => viewTab(v.id) === savedView)
+  const viewsShown = useViews((s) => s.shown)
+  const activeView = viewsShown ? views.find((v) => viewTab(v.id) === savedView) : undefined
   const view: View = savedView.startsWith('view:') && !activeView ? 'open' : savedView
   const [sideLayout, setSideLayout] = useState<SideLayout>(layoutForWindow)
   const stacked = sideLayout === 'rows'
@@ -494,7 +496,7 @@ export function MainShell({ session }: { session: Session }) {
             </Button>
           </div>
 
-          {isList && !isBoard && (
+          {viewsShown && isList && !isBoard && (
             <MyViews
               views={views}
               activeId={activeView?.id ?? null}
