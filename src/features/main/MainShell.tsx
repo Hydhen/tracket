@@ -1,11 +1,12 @@
 import { useIsFetching, useQueryClient } from '@tanstack/react-query'
 import { openUrl } from '@tauri-apps/plugin-opener'
 import { ChevronDown, ChevronRight, Columns2, Plus, RefreshCw, Rows2, Search, SquarePen } from 'lucide-react'
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useGroupRef } from 'react-resizable-panels'
 import { Spinner } from '@/components/Spinner'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { Button } from '@/components/ui/button'
+import { RowSplitHandle } from '@/components/RowSplitHandle'
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@/components/ui/resizable'
 import { AssignPicker } from '@/features/assign/AssignPicker'
 import { BoardView } from '@/features/board/BoardView'
@@ -164,7 +165,11 @@ export function MainShell({ session }: { session: Session }) {
   const settings = useSettingsDialog()
   // Whether the Agents panel is open: it then shares the sidebar with the tickets, and the divider between them moves
   const agentsOpen = usePanelOpen('agents', false).open
-  const agentsSplit = useGroupRef()
+  // How much of that space the agents take, in percent: half to start with, and again when the divider is double-clicked
+  const [agentsShare, setAgentsShare] = useState(50)
+  const setShare = (percent: number) => setAgentsShare(Math.min(85, Math.max(10, percent)))
+  const [splitting, setSplitting] = useState(false)
+  const sidebarSplit = useRef<HTMLDivElement>(null)
   const openSettings = settings.show
 
   // Tickets opened from search that aren't in the current list
@@ -337,13 +342,16 @@ export function MainShell({ session }: { session: Session }) {
       onOpenSide={setSideKey}
       dragged={moves.dragging.size > 0 ? overlay.issues : null}
       onDropped={overlay.close}
+      // Its height slides between its title's and its share; not while the divider is dragged, which must keep up
+      className={cn('shrink-0 grow-0', !splitting && 'transition-[flex-basis] duration-200 ease-out motion-reduce:transition-none')}
+      style={{ flexBasis: agentsOpen ? `${agentsShare}%` : 0 }}
     />
   )
 
   // The tickets of the sidebar: its list, and the notice when a refresh failed
   const ticketsPane = (
     <>
-      <div className="relative flex min-h-24 flex-auto flex-col">
+      <div className="relative flex min-h-0 flex-auto flex-col">
       {isTimers ? (
         <TimersView
           selectedKey={selected?.key}
@@ -535,29 +543,27 @@ export function MainShell({ session }: { session: Session }) {
             </div>
           )}
 
-          {/* Open, the Agents panel shares the height with the tickets, 50/50 until the handle is dragged (double-click: back to 50/50) */}
-          {agentsShown && agentsOpen ? (
-            <ResizablePanelGroup groupRef={agentsSplit} orientation="vertical" className="min-h-0 flex-1">
-              <ResizablePanel id="tickets" defaultSize="50%" minSize="15%">
-                <div className="flex h-full min-h-0 flex-col">{ticketsPane}</div>
-              </ResizablePanel>
-              <ResizableHandle withHandle onDoubleClick={() => agentsSplit.current?.setLayout({ tickets: 50, agents: 50 })} />
-              <ResizablePanel id="agents" defaultSize="50%" minSize="8%">
-                <div className="flex h-full min-h-0 flex-col">
-                  {agentsPanel}
-                </div>
-              </ResizablePanel>
-            </ResizablePanelGroup>
-          ) : (
-            <>
-              {ticketsPane}
-              {agentsShown && (
-                <div className="border-t">
-                  {agentsPanel}
-                </div>
-              )}
-            </>
-          )}
+          {/*
+            The tickets and, below them, the Agents panel. Open, the panel takes a share of the height (half to start
+            with) that the divider changes; folded, it slides down to its title. Both are one structure, so that the
+            sliding is a transition of the panel's height.
+          */}
+          <div ref={sidebarSplit} className="flex min-h-0 flex-1 flex-col">
+            <div className="flex min-h-0 flex-1 flex-col">{ticketsPane}</div>
+            {agentsShown && (
+              <>
+                <RowSplitHandle
+                  enabled={agentsOpen}
+                  container={sidebarSplit}
+                  onShare={setShare}
+                  onNudge={(step) => setShare(agentsShare + step)}
+                  onReset={() => setAgentsShare(50)}
+                  onDragging={setSplitting}
+                />
+                {agentsPanel}
+              </>
+            )}
+          </div>
 
           <TimerChip active={isTimers} onOpen={() => changeView('timers')} />
 
