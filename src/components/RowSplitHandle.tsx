@@ -1,37 +1,33 @@
-import type { KeyboardEvent, PointerEvent, RefObject } from 'react'
+import type { KeyboardEvent, PointerEvent } from 'react'
 import { cn } from '@/lib/utils'
 
 /**
- * The divider between two panes one above the other, the lower one sized as a share of `container`: drag it, move it
- * with the arrow keys, or double-click it to start over. When it is not `enabled` it is only a line.
+ * The divider between two panes one above the other: drag it (`onStart`, then `onMove` with the pointer's height, then
+ * `onEnd`), move it with the arrow keys (`onNudge`: 1 to grow the lower pane, -1 to shrink it), or double-click it to
+ * start over (`onReset`). When it is not `enabled` it is only a line.
  */
 export function RowSplitHandle({
   enabled,
-  container,
-  onShare,
+  onStart,
+  onMove,
+  onEnd,
   onNudge,
   onReset,
-  onDragging,
 }: {
   enabled: boolean
-  /** The box holding both panes */
-  container: RefObject<HTMLElement | null>
-  /** The lower pane's share of the container, in percent, as dragged to */
-  onShare: (percent: number) => void
-  /** Arrow keys: a step, in percent, the lower pane grows by (or shrinks, below zero) */
-  onNudge: (percent: number) => void
+  onStart: (clientY: number) => void
+  onMove: (clientY: number) => void
+  onEnd: () => void
+  onNudge: (direction: 1 | -1) => void
   onReset: () => void
-  onDragging: (dragging: boolean) => void
 }) {
-  const drag = (e: PointerEvent<HTMLDivElement>) => {
-    const box = container.current?.getBoundingClientRect()
-    if (!box || !e.currentTarget.hasPointerCapture(e.pointerId)) return
-    onShare(((box.bottom - e.clientY) / box.height) * 100)
+  const move = (e: PointerEvent<HTMLDivElement>) => {
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) onMove(e.clientY)
   }
   const key = (e: KeyboardEvent) => {
     if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return
     e.preventDefault()
-    onNudge(e.key === 'ArrowUp' ? 5 : -5)
+    onNudge(e.key === 'ArrowUp' ? 1 : -1)
   }
   return (
     <div
@@ -42,11 +38,11 @@ export function RowSplitHandle({
       onPointerDown={(e) => {
         if (!enabled) return
         e.currentTarget.setPointerCapture(e.pointerId)
-        onDragging(true)
+        onStart(e.clientY)
       }}
-      onPointerMove={drag}
-      onPointerUp={() => onDragging(false)}
-      onPointerCancel={() => onDragging(false)}
+      onPointerMove={move}
+      onPointerUp={onEnd}
+      onPointerCancel={onEnd}
       onDoubleClick={() => enabled && onReset()}
       onKeyDown={enabled ? key : undefined}
       className={cn(

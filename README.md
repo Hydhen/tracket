@@ -29,10 +29,13 @@ Tracket only ever talks to the Jira site you sign in to.
 - **Pin** a ticket (the pin on its row, or in its top row) to keep it at the top of the list, in a Pinned group you
   reorder by dragging. The Open list shows every pinned ticket, also one assigned to someone else; a view shows the
   pinned tickets it finds.
-- **Panels**: each group of the list (Pinned, In progress, In review…) and the Agents panel folds and unfolds on its
-  title, and Tracket remembers which. The groups scroll together as one list. With the Agents panel open, the two share the
-  sidebar's height 50/50: drag the divider between them to resize, double-click it to go back to 50/50. The timers
-  stay at the bottom.
+- **Panels**: each group of the list (Pinned, In progress, In review…), the Agents panel and the Timers panel fold and
+  unfold on their title, with a slide, and Tracket remembers which. The groups scroll together as one list. The list and
+  the open panels at the bottom of the sidebar share its height evenly: drag the divider above a panel to resize it
+  against the pane above, double-click the divider to even the two out again.
+- **Timers** (the last panel of the sidebar, folded until you open it): every ticket you are timing, running ones first,
+  with pause and resume on each. Folded, its title still shows how many tickets have a timer, the time on all of them
+  and, while some run, a button that stops them all (the time is kept).
 - **My views**, under the tabs: lists of your own, made with chips (project, status, assignee, due date) or with JQL,
   or from one of your starred Jira filters, grouped by status, assignee or project. The builder previews what Jira
   finds, and each view's chip says how many.
@@ -80,7 +83,7 @@ gets:
   too), what waits for your approval, which you can approve or reject (with a reason sent back to the agent) from
   there, and the run's board: the notes its agents leave each other, where you can post one for them. **Open run**
   brings Sprocket up on the run, and a failed run can be retried or closed;
-- an **Agents** panel at the bottom of the sidebar, above the timers and folded until you open it: your tickets an agent
+- an **Agents** panel at the bottom of the sidebar, above the Timers panel and folded until you open it: your tickets an agent
   works on, with a dot when one needs you. Each row of the lists says it too (Needs you, Agent running, Run failed);
 - **Hand to agents** while dragging tickets: drop them on one of Sprocket's workflows (each ticket gets its own run, in
   its own worktree), on **Ask an agent…** to say in words what you want done, or on Approve, Retry or Stop for the runs
