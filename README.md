@@ -29,6 +29,10 @@ Tracket only ever talks to the Jira site you sign in to.
 - **Pin** a ticket (the pin on its row, or in its top row) to keep it at the top of the list, in a Pinned group you
   reorder by dragging. The Open list shows every pinned ticket, also one assigned to someone else; a view shows the
   pinned tickets it finds.
+- **Panels**: each group of the list (Pinned, In progress, In review…) and the Agents panel folds and unfolds on its
+  title, and Tracket remembers which. The groups scroll together as one list. With the Agents panel open, the two share the
+  sidebar's height 50/50: drag the divider between them to resize, double-click it to go back to 50/50. The timers
+  stay at the bottom.
 - **My views**, under the tabs: lists of your own, made with chips (project, status, assignee, due date) or with JQL,
   or from one of your starred Jira filters, grouped by status, assignee or project. The builder previews what Jira
   finds, and each view's chip says how many.
@@ -40,6 +44,8 @@ Tracket only ever talks to the Jira site you sign in to.
   With Sprocket, you can write a sentence instead and let an agent draft it (see below).
 - **New comment** (Ctrl M, on an open ticket): opens the Comments section on a new comment, with the focus in it and
   the page scrolled to it. With a ticket in both the main and the side view, it goes to the one you used last.
+- **Settings** (Ctrl `,`, or the cog in the title bar): the categories on the left, and who you are signed
+  in as under them. Account signs you out.
 
 ### "Start working" (optional)
 
@@ -74,11 +80,11 @@ gets:
   too), what waits for your approval, which you can approve or reject (with a reason sent back to the agent) from
   there, and the run's board: the notes its agents leave each other, where you can post one for them. **Open run**
   brings Sprocket up on the run, and a failed run can be retried or closed;
-- an **Agents** tab in the sidebar: your tickets an agent works on, with a dot when one needs you. Each row of the
-  lists says it too (Needs you, Agent running, Run failed);
+- an **Agents** panel at the bottom of the sidebar, above the timers and folded until you open it: your tickets an agent
+  works on, with a dot when one needs you. Each row of the lists says it too (Needs you, Agent running, Run failed);
 - **Hand to agents** while dragging tickets: drop them on one of Sprocket's workflows (each ticket gets its own run, in
   its own worktree), on **Ask an agent…** to say in words what you want done, or on Approve, Retry or Stop for the runs
-  they have. Dropping them on the Agents tab starts each ticket's default workflow, set in Settings > Sprocket per
+  they have. Dropping them on the Agents panel starts each ticket's default workflow, set in Settings > Sprocket per
   repository (the Quick start project the ticket is worked in) and per Jira project for tickets whose repository has none;
 - a Windows notification when an agent waits for your approval or a run fails;
 - comments a workflow posted on the ticket marked **via Sprocket**;
