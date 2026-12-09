@@ -10,10 +10,15 @@ export const useShell = create<{
   /** Ctrl K: opens the search, or closes it when it is open */
   togglePalette: () => void
   setCreating: (creating: boolean) => void
+  /** Back and Forward through the tickets opened, set by the shell that keeps the history */
+  nav: { canBack: boolean; canForward: boolean; back: () => void; forward: () => void }
+  setNav: (nav: { canBack: boolean; canForward: boolean; back: () => void; forward: () => void }) => void
 }>((set) => ({
   palette: null,
   creating: false,
   setPalette: (palette) => set({ palette }),
   togglePalette: () => set((s) => ({ palette: s.palette ? null : 'open' })),
   setCreating: (creating) => set({ creating }),
+  nav: { canBack: false, canForward: false, back: () => undefined, forward: () => undefined },
+  setNav: (nav) => set({ nav }),
 }))

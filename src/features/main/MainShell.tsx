@@ -1,7 +1,7 @@
 import { useIsFetching, useQueryClient } from '@tanstack/react-query'
 import { openUrl } from '@tauri-apps/plugin-opener'
 import { ChevronDown, ChevronRight, Columns2, Plus, RefreshCw, Rows2 } from 'lucide-react'
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useGroupRef } from 'react-resizable-panels'
 import { Spinner } from '@/components/Spinner'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
@@ -19,6 +19,7 @@ import { CommandPalette } from '@/features/search/CommandPalette'
 import { SettingsDialog } from '@/features/settings/SettingsDialog'
 import { useSettingsDialog } from '@/features/settings/settingsStore'
 import { useShell } from './shellStore'
+import { useTicketHistory } from './useTicketHistory'
 import { TimersPanel } from '@/features/timer/TimersPanel'
 import { SidebarStack, type Slot } from './SidebarStack'
 import { useTimerBadge } from '@/features/timer/useTimerBadge'
@@ -198,6 +199,28 @@ export function MainShell({ session }: { session: Session }) {
     if (side) setSideLayout(layoutForWindow())
   }
 
+  // Back and Forward through what the panes showed, like a browser. A step the lists no longer have is kept in `extras`.
+  const history = useTicketHistory({ main: selected, side }, (place) => {
+    const wanted = [place.main, place.side].filter((i): i is IssueSummary => !!i)
+    setExtras((prev) => [...wanted.filter((w) => !prev.some((e) => e.key === w.key)), ...prev].slice(0, 12))
+    setSelectedKey(place.main?.key)
+    setSideKey(place.side?.key)
+  })
+  // The title bar's buttons and the shortcuts reach it through the store: only its availability changes the store
+  const historyRef = useRef(history)
+  useEffect(() => {
+    historyRef.current = history
+  })
+  const { canBack, canForward } = history
+  useEffect(() => {
+    useShell.getState().setNav({
+      canBack,
+      canForward,
+      back: () => historyRef.current.back(),
+      forward: () => historyRef.current.forward(),
+    })
+  }, [canBack, canForward])
+
   // Tickets moved to another status: the copies kept in state follow, the query caches are patched by the controller
   const movesController = useMovesController({
     selected,
@@ -298,7 +321,7 @@ export function MainShell({ session }: { session: Session }) {
     }
   }
 
-  // Ctrl+K anywhere (Ctrl+, for the settings), or "/" when not typing in a field
+  // Ctrl+K anywhere (Ctrl+, for the settings), or "/" when not typing in a field; Alt+Left/Right go back and forward
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const typing = (e.target as HTMLElement | null)?.closest('input, textarea, [contenteditable]')
@@ -322,8 +345,34 @@ export function MainShell({ session }: { session: Session }) {
         useShell.getState().setPalette('open')
       }
     }
+    // Back and Forward: Alt+Left and Alt+Right, or the mouse's back and forward buttons (which would otherwise
+    // go through the history of the page, which is empty)
+    const navigate = (direction: 'back' | 'forward') => {
+      if (document.querySelector('[role="dialog"], [role="alertdialog"]')) return
+      const nav = useShell.getState().nav
+      if (direction === 'back' ? nav.canBack : nav.canForward) nav[direction]()
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
+      e.preventDefault()
+      navigate(e.key === 'ArrowLeft' ? 'back' : 'forward')
+    }
+    const onMouse = (e: MouseEvent) => {
+      if (e.button !== 3 && e.button !== 4) return
+      e.preventDefault()
+      if (e.type === 'mouseup') navigate(e.button === 3 ? 'back' : 'forward')
+    }
     window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
+    window.addEventListener('keydown', onKey)
+    window.addEventListener('mousedown', onMouse)
+    window.addEventListener('mouseup', onMouse)
+    return () => {
+      window.removeEventListener('keydown', onKeyDown)
+      window.removeEventListener('keydown', onKey)
+      window.removeEventListener('mousedown', onMouse)
+      window.removeEventListener('mouseup', onMouse)
+    }
   }, [])
 
   // The panels under the tickets: the agents' own tickets, and the timers, each folded until opened
