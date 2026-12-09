@@ -2,7 +2,7 @@ import { getCurrentWindow } from '@tauri-apps/api/window'
 import { Copy, Minus, Settings, Square, X } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { useSession } from '@/features/auth/useSession'
-import { useSettingsDialog } from '@/features/settings/settingsDialog'
+import { useSettingsDialog } from '@/features/settings/settingsStore'
 import { TimerNotch } from '@/features/timer/TimerNotch'
 import { cn } from '@/lib/utils'
 
