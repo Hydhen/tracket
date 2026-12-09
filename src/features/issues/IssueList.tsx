@@ -133,8 +133,8 @@ export function IssueRow({
         className={cn(
           'w-full border-b border-l-2 border-l-transparent px-4 py-2.5 text-left hover:bg-accent',
           selected && 'bg-accent',
-          // Room for the pin, which stays in sight
-          pin.pinned && 'pr-16',
+          // Room for the pin, which stays in sight at the right edge (the side view button comes out left of it on hover)
+          pin.pinned && 'pr-10',
           inSide && 'border-l-primary bg-accent/60',
           row.marked && 'bg-primary/10 ring-1 ring-inset ring-primary/40',
           row.flash && 'row-flash',
@@ -171,7 +171,7 @@ export function IssueRow({
         aria-label={pin.label}
         aria-pressed={pin.pinned}
         className={cn(
-          'absolute right-9 top-1.5 rounded border p-1 focus-visible:block group-hover:block',
+          'absolute right-2 top-1.5 rounded border p-1 focus-visible:block group-hover:block',
           pin.pinned
             ? 'block border-transparent text-pin group-hover:border-border group-hover:bg-background'
             : 'hidden bg-background text-muted-foreground hover:text-foreground',
@@ -184,7 +184,7 @@ export function IssueRow({
           onClick={() => onOpenSide(i.key)}
           title="Open in side view (Alt+click)"
           aria-label={`Open ${i.key} in side view`}
-          className="absolute right-2 top-1.5 hidden rounded border bg-background p-1 text-muted-foreground hover:text-foreground focus-visible:block group-hover:block"
+          className="absolute right-10 top-1.5 hidden rounded border bg-background p-1 text-muted-foreground hover:text-foreground focus-visible:block group-hover:block"
         >
           <Columns2 className="size-3.5" />
         </button>
