@@ -48,6 +48,7 @@ import { mediaUrl } from '@/lib/html'
 import { formatDay, isOverdue, timeAgo } from '@/lib/dates'
 import { cn } from '@/lib/utils'
 import { CommentEditor } from './CommentEditor'
+import { useAddCommentShortcut } from './useAddCommentShortcut'
 import { DescriptionEditor } from './DescriptionEditor'
 import { Icon } from './IssueList'
 import { isWideValue } from './fieldValue'
@@ -208,6 +209,26 @@ export function IssueDetail({
   const sprocketPrefs = useSprocketPrefs()
   const worktreeFolder = () => ticketWorktree(queryClient, issue)
   const copyPopup = useCopyPopup()
+
+  // Ctrl+M: the thread opens on a new comment, which takes the focus and is scrolled to (also when it was already open)
+  const paneRef = useRef<HTMLDivElement>(null)
+  const newCommentRef = useRef<HTMLDivElement>(null)
+  const [commentRequests, setCommentRequests] = useState(0)
+  useAddCommentShortcut(paneRef, () => {
+    setCommentsOpen(true)
+    setCommenting(true)
+    setCommentRequests((n) => n + 1)
+  })
+  useEffect(() => {
+    if (commentRequests === 0) return
+    // After the render that shows the editor
+    const frame = requestAnimationFrame(() => {
+      const field = newCommentRef.current?.querySelector('textarea')
+      field?.focus({ preventScroll: true })
+      newCommentRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [commentRequests])
 
   // The big title scrolled under the top row: the row shows the title itself from then on
   const titleRef = useRef<HTMLHeadingElement>(null)
@@ -373,7 +394,7 @@ export function IssueDetail({
 
   return (
     // The padding is here rather than on the pane that scrolls: a row that sticks at the top then sticks flush with it
-    <div data-part="detail" className="px-6 pb-16 pt-4">
+    <div ref={paneRef} data-part="detail" className="px-6 pb-16 pt-4">
       <div className="mx-auto max-w-3xl">
         {/*
           Stays at the top while the ticket scrolls, on one row: the key, the title once the big one has scrolled away
@@ -705,6 +726,7 @@ export function IssueDetail({
                     variant="ghost"
                     size="sm"
                     className="ml-auto"
+                    title="Add comment (Ctrl+M)"
                     onClick={() => {
                       // The new comment is the point, so the thread opens with the editor
                       setCommentsOpen(true)
@@ -716,7 +738,12 @@ export function IssueDetail({
                   </Button>
                 )}
               </div>
-              {commenting && <CommentEditor issueKey={issue.key} onDone={() => setCommenting(false)} />}
+              {commenting && (
+                // scroll-mt/mb keep the editor clear of the row that sticks at the top
+                <div ref={newCommentRef} className="scroll-mb-4 scroll-mt-14">
+                  <CommentEditor issueKey={issue.key} onDone={() => setCommenting(false)} />
+                </div>
+              )}
               {commentsOpen && comments.length === 0 && !commenting && (
                 <p className="text-sm text-muted-foreground">No comments yet.</p>
               )}
