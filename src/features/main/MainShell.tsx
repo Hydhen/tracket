@@ -306,8 +306,10 @@ export function MainShell({ session }: { session: Session }) {
         e.preventDefault()
         setPalette(null)
         setCreating(true)
-      } else if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key === ',') {
+      } else if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && (e.key === ',' || e.code === 'Comma')) {
         e.preventDefault()
+        // The comma is where the layout puts it: its character (AZERTY has it on the M key) or, if Ctrl changes the
+        // character, the QWERTY comma key (the semicolon's on an AZERTY keyboard)
         const { open, show, hide } = useSettingsDialog.getState()
         if (open) hide()
         // Not over another dialog
