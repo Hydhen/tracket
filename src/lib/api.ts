@@ -295,7 +295,7 @@ export interface SprocketWorkflow {
   forRequests?: boolean
 }
 
-/** A ticket's latest Sprocket run, in a few words: what its row, the Agents tab and the drag targets show */
+/** A ticket's latest Sprocket run, in a few words: what its row, the Agents panel and the drag targets show */
 export interface SprocketTicket {
   ticketKey: string
   runId: string

@@ -1,6 +1,6 @@
 import { useIsFetching, useQueryClient } from '@tanstack/react-query'
 import { openUrl } from '@tauri-apps/plugin-opener'
-import { ChevronDown, ChevronRight, Columns2, Plus, RefreshCw, Rows2, Search, Settings, SquarePen } from 'lucide-react'
+import { ChevronDown, ChevronRight, Columns2, Plus, RefreshCw, Rows2, Search, SquarePen } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { useGroupRef } from 'react-resizable-panels'
 import { Spinner } from '@/components/Spinner'
@@ -17,6 +17,8 @@ import { TicketActionsContext } from '@/features/issues/ticketActions'
 import { useIssues, viewJql, type ListView } from '@/features/issues/useIssues'
 import { CommandPalette } from '@/features/search/CommandPalette'
 import { SettingsDialog } from '@/features/settings/SettingsDialog'
+import { useSettingsDialog } from '@/features/settings/settingsStore'
+import { usePanelOpen } from '@/features/issues/panelStore'
 import { TimerChip } from '@/features/timer/TimerChip'
 import { TimersView } from '@/features/timer/TimersView'
 import { useTimerBadge } from '@/features/timer/useTimerBadge'
@@ -31,7 +33,7 @@ import { useMovesController } from '@/features/transitions/useMovesController'
 import { IssueTree } from '@/features/tree/IssueTree'
 import { useRootIssues, useTreeState } from '@/features/tree/useTree'
 import { AgentsDropBand } from '@/features/sprocket/AgentsDropBand'
-import { AgentsTabButton } from '@/features/sprocket/AgentsTab'
+import { AgentsPanel } from '@/features/sprocket/AgentsPanel'
 import { useAgentsTabShown, useAgentsTickets } from '@/features/sprocket/useSprocket'
 import { SprocketLayer } from '@/features/sprocket/SprocketLayer'
 import { pinnedIn, usePinnedIssues } from '@/features/pins/usePinnedIssues'
@@ -51,22 +53,20 @@ const ISSUE_KEY = /^[A-Z][A-Z0-9_]*-\d+$/
 /**
  * 'timers' has no tab: the sidebar's timer summary leads to it, and it isn't restored on launch.
  * 'board' puts a Jira board in the main pane, with the Open list kept in the sidebar to take tickets into.
- * 'agents' is the Open list cut down to the tickets a Sprocket agent works on (signed in to Sprocket only).
  */
-type View = ListView | 'tree' | 'board' | 'agents' | 'timers' | `view:${string}`
+type View = ListView | 'tree' | 'board' | 'timers' | `view:${string}`
 
 const VIEWS: { id: View; label: string; empty: string }[] = [
   { id: 'open', label: 'Open', empty: 'Nothing assigned to you. Enjoy the quiet.' },
   { id: 'closed', label: 'Closed', empty: 'No closed or resolved tickets assigned to you.' },
   { id: 'tree', label: 'Tree', empty: '' },
   { id: 'board', label: 'Board', empty: 'Nothing assigned to you yet. Drag tickets here from the board.' },
-  { id: 'agents', label: 'Agents', empty: 'No agent works on your tickets. Drag tickets onto Hand to agents to start one.' },
 ]
 
 function loadView(): View {
   try {
     const saved = appStorage.getItem(VIEW_KEY)
-    return saved === 'closed' || saved === 'tree' || saved === 'board' || saved === 'agents' || saved?.startsWith('view:')
+    return saved === 'closed' || saved === 'tree' || saved === 'board' || saved?.startsWith('view:')
       ? (saved as View)
       : 'open'
   } catch {
@@ -100,14 +100,12 @@ export function MainShell({ session }: { session: Session }) {
   // A red dot on the taskbar icon while a timer runs, also when the window is the small pill
   useTimerBadge()
   const [savedView, setView] = useState(loadView)
-  // The Agents tab exists only while signed in to Sprocket: without it, its list is the Open one
+  // The Agents panel exists only while signed in to Sprocket (and not turned off in the settings)
   const agentsShown = useAgentsTabShown()
   // A saved view of the sidebar ("My views"); one deleted since leaves the Open list
   const views = useViews((s) => s.views)
   const activeView = views.find((v) => viewTab(v.id) === savedView)
-  const view: View =
-    (savedView === 'agents' && !agentsShown) || (savedView.startsWith('view:') && !activeView) ? 'open' : savedView
-  const isAgents = view === 'agents'
+  const view: View = savedView.startsWith('view:') && !activeView ? 'open' : savedView
   const [sideLayout, setSideLayout] = useState<SideLayout>(layoutForWindow)
   const stacked = sideLayout === 'rows'
   // Double-clicking the divider between the main and side views evens them out
@@ -163,21 +161,21 @@ export function MainShell({ session }: { session: Session }) {
   // The New ticket dialog (Ctrl N)
   const [creating, setCreating] = useState(false)
   const agentActions = useAgentActions()
-  const [settingsOpen, setSettingsOpen] = useState(false)
-  // Set when the settings open from a ticket whose project has no repository yet
-  const [settingsProject, setSettingsProject] = useState<string>()
-  const openSettings = (project?: string) => {
-    setSettingsProject(project)
-    setSettingsOpen(true)
-  }
+  const settings = useSettingsDialog()
+  // Whether the Agents panel is open: it then shares the sidebar with the tickets, and the divider between them moves
+  const agentsOpen = usePanelOpen('agents', false).open
+  const agentsSplit = useGroupRef()
+  const openSettings = settings.show
 
   // Tickets opened from search that aren't in the current list
   const [extras, setExtras] = useState<IssueSummary[]>([])
 
   const issues = mainQuery.data?.issues ?? []
-  const agentsTickets = useAgentsTickets(issues)
-  // What the sidebar lists: the Agents tab shows the tickets an agent works on, a view what its JQL finds
-  const listed = activeView ? (data?.issues ?? []) : isAgents ? agentsTickets.listed : issues
+  // The agents work on your open tickets, whichever list the sidebar shows
+  const openQuery = useIssues(viewJql('open'))
+  const agentsTickets = useAgentsTickets(openQuery.data?.issues ?? [])
+  // What the sidebar lists: a view what its JQL finds
+  const listed = activeView ? (data?.issues ?? []) : issues
   // Pinned tickets lead the list. The Open list shows them all, wherever they are; other lists only those they hold
   const pins = usePinnedIssues(issues, view === 'open' || view === 'board')
   const pinned = view === 'open' || view === 'board' ? pins.issues : pinnedIn(pins.keys, listed)
@@ -185,6 +183,7 @@ export function MainShell({ session }: { session: Session }) {
     ...issues,
     ...(activeView ? listed.filter((l) => !issues.some((i) => i.key === l.key)) : []),
     ...pins.issues.filter((p) => !issues.some((i) => i.key === p.key)),
+    ...agentsTickets.listed.filter((a) => !issues.some((i) => i.key === a.key)),
     ...extras.filter((e) => !issues.some((i) => i.key === e.key) && !pins.issues.some((p) => p.key === e.key)),
   ]
   // Fall back to the first issue when nothing is selected or the selection left the list.
@@ -299,7 +298,7 @@ export function MainShell({ session }: { session: Session }) {
     }
   }
 
-  // Ctrl+K anywhere, or "/" when not typing in a field
+  // Ctrl+K anywhere (Ctrl+, for the settings), or "/" when not typing in a field
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const typing = (e.target as HTMLElement | null)?.closest('input, textarea, [contenteditable]')
@@ -310,6 +309,14 @@ export function MainShell({ session }: { session: Session }) {
         e.preventDefault()
         setPalette(null)
         setCreating(true)
+      } else if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && (e.key === ',' || e.code === 'Comma')) {
+        e.preventDefault()
+        // The comma is where the layout puts it: its character (AZERTY has it on the M key) or, if Ctrl changes the
+        // character, the QWERTY comma key (the semicolon's on an AZERTY keyboard)
+        const { open, show, hide } = useSettingsDialog.getState()
+        if (open) hide()
+        // Not over another dialog
+        else if (!document.querySelector('[role="dialog"], [role="alertdialog"]')) show()
       } else if (e.key === '/' && !typing && !e.ctrlKey && !e.metaKey && !e.altKey) {
         e.preventDefault()
         setPalette('open')
@@ -318,6 +325,118 @@ export function MainShell({ session }: { session: Session }) {
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [])
+
+  // Under the tickets, above the timers; the agents' own tickets, folded until opened
+  const agentsPanel = (
+    <AgentsPanel
+      tickets={agentsTickets.listed}
+      needsYou={agentsTickets.needsYou}
+      selectedKey={selected?.key}
+      sideKey={side?.key}
+      onSelect={isBoard ? setSideKey : select}
+      onOpenSide={setSideKey}
+      dragged={moves.dragging.size > 0 ? overlay.issues : null}
+      onDropped={overlay.close}
+    />
+  )
+
+  // The tickets of the sidebar: its list, and the notice when a refresh failed
+  const ticketsPane = (
+    <>
+      <div className="relative flex min-h-24 flex-auto flex-col">
+      {isTimers ? (
+        <TimersView
+          selectedKey={selected?.key}
+          sideKey={side?.key}
+          onOpen={(issue, inSide) => openFromTree(issue, inSide)}
+        />
+      ) : isTree ? (
+        rootsQuery.error && !rootsQuery.data ? (
+          <Message>
+            <p className="text-destructive">{rootsQuery.error.message}</p>
+            <Button variant="outline" size="sm" onClick={() => rootsQuery.refetch()}>
+              Retry
+            </Button>
+          </Message>
+        ) : (
+          <IssueTree
+            roots={tree.roots}
+            rootIssues={rootsQuery.data?.issues ?? []}
+            loading={rootsQuery.isFetching}
+            expanded={tree.expanded}
+            selectedKey={selected?.key}
+            sideKey={side?.key}
+            onToggle={tree.toggle}
+            onSelect={(issue) => openFromTree(issue, false)}
+            onOpenSide={(issue) => openFromTree(issue, true)}
+            onRemoveRoot={tree.removeRoot}
+            onAdd={() => setPalette('tree')}
+          />
+        )
+      ) : isPending ? (
+        <Message>
+          <Spinner className="size-5" />
+        </Message>
+      ) : error && !data ? (
+        <Message>
+          <p className="text-destructive">{error.message}</p>
+          <Button variant="outline" size="sm" onClick={() => refetch()}>
+            Retry
+          </Button>
+        </Message>
+      ) : listed.length === 0 && pinned.length === 0 ? (
+        <Message>{activeView ? 'No tickets match this view.' : VIEWS.find((v) => v.id === view)?.empty}</Message>
+      ) : (
+        <div className={cn('flex min-h-0 flex-auto flex-col', isPlaceholderData && 'opacity-50')}>
+          <IssueList
+            issues={listed}
+            pinned={pinned}
+            groupBy={activeView?.groupBy}
+            label={activeView?.name}
+            selectedKey={selected?.key}
+            sideKey={side?.key}
+            // The board has the main pane: a ticket of the list opens beside it
+            onSelect={isBoard ? setSideKey : select}
+            onOpenSide={setSideKey}
+          />
+        </div>
+      )}
+
+      {boardDrag.active && (
+        <div
+          onDragOver={(e) => {
+            e.preventDefault() // makes the list a valid drop target
+            e.dataTransfer.dropEffect = 'move'
+            setDropHover(true)
+          }}
+          onDragLeave={(e) => {
+            // Leaving for a child doesn't count
+            if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDropHover(false)
+          }}
+          onDrop={(e) => {
+            e.preventDefault()
+            setDropHover(false)
+            boardDrag.drop()
+          }}
+          className={cn(
+            'absolute inset-0 z-10 flex items-center justify-center border-2 border-dashed bg-background/80 p-6 text-center text-sm font-medium backdrop-blur-[2px] transition-colors',
+            dropHover ? 'border-primary bg-primary/10 text-foreground' : 'border-muted-foreground/40 text-muted-foreground',
+          )}
+        >
+          <span data-part="drop-hint" className="pointer-events-none">
+            Drop to assign to you
+          </span>
+        </div>
+      )}
+      </div>
+
+      {isList && error && data && (
+        <div className="border-t bg-destructive/10 px-4 py-1.5 text-xs text-destructive">
+          Couldn't refresh: {error.message}
+        </div>
+      )}
+    </>
+  )
 
   return (
     <TicketActionsContext.Provider value={{ openInSide: (key) => openByKey(key, true), linkRepo: openSettings }}>
@@ -345,17 +464,7 @@ export function MainShell({ session }: { session: Session }) {
 
           <div className="flex items-center gap-2 border-b px-4 py-1.5">
             <div role="tablist" aria-label="Ticket view" className="flex rounded-md bg-muted p-0.5">
-              {VIEWS.filter((v) => v.id !== 'agents' || agentsShown).map((v) =>
-                v.id === 'agents' ? (
-                  <AgentsTabButton
-                    key={v.id}
-                    selected={isAgents}
-                    needsYou={agentsTickets.needsYou}
-                    onPick={() => changeView('agents')}
-                    dragged={moves.dragging.size > 0 ? overlay.issues : null}
-                    onDropped={overlay.close}
-                  />
-                ) : (
+              {VIEWS.map((v) => (
                 <button
                   key={v.id}
                   role="tab"
@@ -368,13 +477,12 @@ export function MainShell({ session }: { session: Session }) {
                 >
                   {v.label}
                 </button>
-                ),
-              )}
+              ))}
             </div>
             {isList && data && (
               <span className="text-xs text-muted-foreground">
                 {listed.length}
-                {data.hasMore && !isAgents ? '+' : ''}
+                {data.hasMore ? '+' : ''}
               </span>
             )}
             {isTree && (
@@ -427,111 +535,32 @@ export function MainShell({ session }: { session: Session }) {
             </div>
           )}
 
-          <div className="relative flex min-h-0 flex-1 flex-col">
-          {isTimers ? (
-            <TimersView
-              selectedKey={selected?.key}
-              sideKey={side?.key}
-              onOpen={(issue, inSide) => openFromTree(issue, inSide)}
-            />
-          ) : isTree ? (
-            rootsQuery.error && !rootsQuery.data ? (
-              <Message>
-                <p className="text-destructive">{rootsQuery.error.message}</p>
-                <Button variant="outline" size="sm" onClick={() => rootsQuery.refetch()}>
-                  Retry
-                </Button>
-              </Message>
-            ) : (
-              <IssueTree
-                roots={tree.roots}
-                rootIssues={rootsQuery.data?.issues ?? []}
-                loading={rootsQuery.isFetching}
-                expanded={tree.expanded}
-                selectedKey={selected?.key}
-                sideKey={side?.key}
-                onToggle={tree.toggle}
-                onSelect={(issue) => openFromTree(issue, false)}
-                onOpenSide={(issue) => openFromTree(issue, true)}
-                onRemoveRoot={tree.removeRoot}
-                onAdd={() => setPalette('tree')}
-              />
-            )
-          ) : isPending ? (
-            <Message>
-              <Spinner className="size-5" />
-            </Message>
-          ) : error && !data ? (
-            <Message>
-              <p className="text-destructive">{error.message}</p>
-              <Button variant="outline" size="sm" onClick={() => refetch()}>
-                Retry
-              </Button>
-            </Message>
-          ) : listed.length === 0 && pinned.length === 0 ? (
-            <Message>{activeView ? 'No tickets match this view.' : VIEWS.find((v) => v.id === view)?.empty}</Message>
+          {/* Open, the Agents panel shares the height with the tickets, 50/50 until the handle is dragged (double-click: back to 50/50) */}
+          {agentsShown && agentsOpen ? (
+            <ResizablePanelGroup groupRef={agentsSplit} orientation="vertical" className="min-h-0 flex-1">
+              <ResizablePanel id="tickets" defaultSize="50%" minSize="15%">
+                <div className="flex h-full min-h-0 flex-col">{ticketsPane}</div>
+              </ResizablePanel>
+              <ResizableHandle withHandle onDoubleClick={() => agentsSplit.current?.setLayout({ tickets: 50, agents: 50 })} />
+              <ResizablePanel id="agents" defaultSize="50%" minSize="8%">
+                <div className="flex h-full min-h-0 flex-col">
+                  {agentsPanel}
+                </div>
+              </ResizablePanel>
+            </ResizablePanelGroup>
           ) : (
-            <div className={cn('flex min-h-0 flex-1 flex-col', isPlaceholderData && 'opacity-50')}>
-              <IssueList
-                issues={listed}
-                pinned={pinned}
-                groupBy={activeView?.groupBy}
-                label={activeView?.name}
-                selectedKey={selected?.key}
-                sideKey={side?.key}
-                // The board has the main pane: a ticket of the list opens beside it
-                onSelect={isBoard ? setSideKey : select}
-                onOpenSide={setSideKey}
-              />
-            </div>
-          )}
-
-          {boardDrag.active && (
-            <div
-              onDragOver={(e) => {
-                e.preventDefault() // makes the list a valid drop target
-                e.dataTransfer.dropEffect = 'move'
-                setDropHover(true)
-              }}
-              onDragLeave={(e) => {
-                // Leaving for a child doesn't count
-                if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDropHover(false)
-              }}
-              onDrop={(e) => {
-                e.preventDefault()
-                setDropHover(false)
-                boardDrag.drop()
-              }}
-              className={cn(
-                'absolute inset-0 z-10 flex items-center justify-center border-2 border-dashed bg-background/80 p-6 text-center text-sm font-medium backdrop-blur-[2px] transition-colors',
-                dropHover ? 'border-primary bg-primary/10 text-foreground' : 'border-muted-foreground/40 text-muted-foreground',
+            <>
+              {ticketsPane}
+              {agentsShown && (
+                <div className="border-t">
+                  {agentsPanel}
+                </div>
               )}
-            >
-              <span data-part="drop-hint" className="pointer-events-none">
-                Drop to assign to you
-              </span>
-            </div>
-          )}
-          </div>
-
-          {isList && error && data && (
-            <div className="border-t bg-destructive/10 px-4 py-1.5 text-xs text-destructive">
-              Couldn't refresh: {error.message}
-            </div>
+            </>
           )}
 
           <TimerChip active={isTimers} onOpen={() => changeView('timers')} />
 
-          <div className="flex items-center gap-2 border-t px-4 py-3">
-            {session.avatarUrl && <img src={session.avatarUrl} alt="" className="size-7 rounded-full" />}
-            <div className="min-w-0 flex-1">
-              <div className="truncate text-sm">{session.displayName}</div>
-              <div className="truncate text-xs text-muted-foreground">{session.site.replace('https://', '')}</div>
-            </div>
-            <Button variant="ghost" size="icon" title="Settings" onClick={() => openSettings()}>
-              <Settings className="size-4" />
-            </Button>
-          </div>
         </aside>
 
         {/* Re-keyed when the side view opens/closes so the split starts at 50% / 50% */}
@@ -739,7 +768,7 @@ export function MainShell({ session }: { session: Session }) {
           />
         )}
 
-        {settingsOpen && <SettingsDialog linkProject={settingsProject} site={session.site.replace('https://', '')} onClose={() => setSettingsOpen(false)} />}
+        {settings.open && <SettingsDialog linkProject={settings.project} session={session} onClose={settings.hide} />}
 
         {palette && (
           <CommandPalette
