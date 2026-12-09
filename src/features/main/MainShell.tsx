@@ -299,6 +299,8 @@ export function MainShell({ session }: { session: Session }) {
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const typing = (e.target as HTMLElement | null)?.closest('input, textarea, [contenteditable]')
+      // TEMP: what a Ctrl+key press reports, to find why Ctrl+, does not open the settings
+      if (e.ctrlKey || e.metaKey) console.log('[keydebug]', JSON.stringify({ key: e.key, code: e.code, ctrl: e.ctrlKey, alt: e.altKey, shift: e.shiftKey, meta: e.metaKey }))
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault()
         setPalette((open) => (open ? null : 'open'))
