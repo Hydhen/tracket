@@ -97,18 +97,18 @@ export function TitleBar() {
           <button
             type="button"
             onClick={() => setPalette('open')}
-            className="flex h-6 min-w-0 flex-1 items-center gap-2 rounded-md border bg-background/60 px-2.5 text-left text-xs text-muted-foreground hover:bg-accent"
+            title="Search tickets (Ctrl K)"
+            className="flex h-6 min-w-0 flex-1 items-center gap-2 rounded-md bg-muted/60 px-2.5 text-left text-xs text-muted-foreground hover:bg-accent"
           >
             <Search className="size-3.5 shrink-0" />
             <span className="truncate">Search tickets…</span>
-            <kbd className="ml-auto shrink-0 rounded border px-1 text-[0.6875rem]">Ctrl K</kbd>
           </button>
           <button
             type="button"
             onClick={() => setCreating(true)}
             title="New ticket (Ctrl N)"
             aria-label="New ticket"
-            className="flex size-6 shrink-0 items-center justify-center rounded-md border bg-background/60 text-foreground hover:bg-accent"
+            className="flex size-6 shrink-0 items-center justify-center rounded-md bg-muted/60 text-foreground hover:bg-accent"
           >
             <SquarePen className="size-3.5" />
           </button>
