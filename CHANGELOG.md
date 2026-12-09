@@ -1,5 +1,21 @@
 # tracket
 
+## 0.10.0
+
+### Minor Changes
+
+- [#32](https://github.com/Hydhen/tracket/pull/32) [`ac42c2d`](https://github.com/Hydhen/tracket/commit/ac42c2d5bb73ea64158139ef6867735228da6fcf) Thanks [@Hydhen](https://github.com/Hydhen)! - A ticket now shows its Development: the pull requests and branches that GitLab (or whichever tool is connected to Jira) reports for it, with whether they are open, merged or declined, and a link to each. It reads Jira's development panel, and says so when a ticket has nothing there yet.
+
+- [#32](https://github.com/Hydhen/tracket/pull/32) [`ac42c2d`](https://github.com/Hydhen/tracket/commit/ac42c2d5bb73ea64158139ef6867735228da6fcf) Thanks [@Hydhen](https://github.com/Hydhen)! - The Agents and Development sections of a ticket are folded until you open them: click anywhere on their row. Folded, the row tells you where things stand: whether agents are running, wait for you or aren't running (with a dot per stage of the run), or the pull requests by state.
+
+- [#28](https://github.com/Hydhen/tracket/pull/28) [`207c5b9`](https://github.com/Hydhen/tracket/commit/207c5b95c770e1fa4dae87b0e3f8b2625255941a) Thanks [@LucMenard](https://github.com/LucMenard)! - In a ticket's Agents section, an agent's tool request now offers Allow once, Always allow in this workflow and Deny, with the command it wants to run. Each decision is held for a few seconds, with Undo, before the agent hears of it, and Ask opens a conversation with the agent that is asking. Under the run, Talk to lists its agents: pick one to read what it said and did, write to it, and see whether it is working or waits for your decision, also after its step has ended. This needs a Sprocket version with these calls; with an older one, decisions apply at once and the conversation shows an error.
+
+- [#28](https://github.com/Hydhen/tracket/pull/28) [`207c5b9`](https://github.com/Hydhen/tracket/commit/207c5b95c770e1fa4dae87b0e3f8b2625255941a) Thanks [@LucMenard](https://github.com/LucMenard)! - Pin tickets to keep them at the top of the list, in an order you drag them into; the Open list shows every pinned ticket, also one assigned to someone else. Make your own views under the tabs (My views): chips for project, status, assignee and due date, or JQL, or one of your starred Jira filters, grouped by status, assignee or project, with a preview and a count on each chip. Moving a ticket to In Progress now assigns it to you, also when someone else has it: the status menu says so first, Undo gives it back, and Settings > Status rules changes the statuses or turns it off. New ticket (Ctrl N) creates tickets in Jira; signed in to Sprocket, you can write a sentence and let an agent draft the fields, the description and sub-tasks and point out a duplicate, then create it, start working on it or hand it to the project's default workflow. When Sprocket stops answering, its parts leave the screen at once instead of showing what it last said. A project in Settings > Quick start can be Manual: it has no metadata, and you put tickets in it yourself with the arrow next to Start working, which can also move any ticket to another project than its metadata say. New ticket also asks which repository the ticket is worked in. Settings > Sprocket sets a default workflow per repository, with the Jira project's as a fallback: the Agents menu, New ticket and drops on the Agents tab use the ticket's repository first.
+
+### Patch Changes
+
+- [#34](https://github.com/Hydhen/tracket/pull/34) [`1cbe86d`](https://github.com/Hydhen/tracket/commit/1cbe86d213b59a00233dbe17af95e482739c70af) Thanks [@Hydhen](https://github.com/Hydhen)! - The Agents menu in the header of a ticket opens over the timer bar instead of going under it.
+
 ## 0.9.0
 
 ### Minor Changes
