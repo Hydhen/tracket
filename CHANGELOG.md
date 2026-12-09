@@ -1,5 +1,23 @@
 # tracket
 
+## 0.13.0
+
+### Minor Changes
+
+- [#48](https://github.com/Hydhen/tracket/pull/48) [`33b665c`](https://github.com/Hydhen/tracket/commit/33b665c1c04562209815d00d35741118791d5d4e) Thanks [@Hydhen](https://github.com/Hydhen)! - My views are now hidden until you turn them on in Settings > Appearance > Sidebar (your saved views are kept). The row is as tall as the tabs above it, and a plain + at its end makes a new view instead of the dashed "New view" pill.
+
+- [#51](https://github.com/Hydhen/tracket/pull/51) [`c3ca72f`](https://github.com/Hydhen/tracket/commit/c3ca72f6b4e810f15a790449489a3ce28cb3cfcc) Thanks [@Hydhen](https://github.com/Hydhen)! - Back and Forward through the tickets you opened, like a browser: arrows at the left of the title bar, Alt+Left and Alt+Right, or the mouse's back and forward buttons. They bring back what the main and the side view showed, and opening something new from the middle of the history drops what was ahead.
+
+### Patch Changes
+
+- [#49](https://github.com/Hydhen/tracket/pull/49) [`0ea6c67`](https://github.com/Hydhen/tracket/commit/0ea6c67f32618edaddada9f37c4cc5568902ecdb) Thanks [@Hydhen](https://github.com/Hydhen)! - The grips on the dividers are gone (the dividers are plain lines you can still drag), and the buttons on the divider between the main and the side view are whole again: the ticket's top row was covering the half over the side view.
+
+- [#50](https://github.com/Hydhen/tracket/pull/50) [`35d6058`](https://github.com/Hydhen/tracket/commit/35d6058ffc26af64c4d34a9d57672b43ffba49de) Thanks [@Hydhen](https://github.com/Hydhen)! - The window itself no longer scrolls: when something is laid out taller than the window (after resizing it, say), the excess is cut off instead of letting you scroll the whole view over an empty region.
+
+- [#46](https://github.com/Hydhen/tracket/pull/46) [`547e93e`](https://github.com/Hydhen/tracket/commit/547e93e66a874672f9239a9558ede69939866e22) Thanks [@Hydhen](https://github.com/Hydhen)! - On a ticket's row, the pin now sticks to the right edge, with the side view button on its left, and a pinned row no longer keeps an empty strip after it.
+
+- [#47](https://github.com/Hydhen/tracket/pull/47) [`bdd9f40`](https://github.com/Hydhen/tracket/commit/bdd9f405b025932a03741849df486f4ea20ba993) Thanks [@Hydhen](https://github.com/Hydhen)! - Pinning or unpinning a ticket no longer changes what is open: it used to move the main view to the pinned ticket when none was picked yet, and take the side view's ticket away if it was that one.
+
 ## 0.12.0
 
 ### Minor Changes
