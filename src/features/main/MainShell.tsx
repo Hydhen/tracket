@@ -560,16 +560,17 @@ export function MainShell({ session }: { session: Session }) {
             </ResizablePanel>
             {side && (
               <>
-                <ResizableHandle withHandle onDoubleClick={() => splitRef.current?.setLayout({ main: 50, side: 50 })} />
+                <ResizableHandle onDoubleClick={() => splitRef.current?.setLayout({ main: 50, side: 50 })} />
                 {/*
                   A sibling of the divider, not a child: the resize library treats any pointer-down
                   on a child of the divider as a drag start, so the button would never get its click.
                   The library also only sees this button as covering the divider when the pointer
                   target is an HTML element, so the SVG icon ignores the pointer (otherwise the
                   resize cursor and drag come back over the icon itself).
-                  The zero-size wrapper adds no space to the layout; the buttons straddle the divider.
+                  The zero-size wrapper adds no space to the layout; the buttons straddle the divider. They are above
+                  (z-30) the ticket's top row (z-20, sticky), which would otherwise hide the half over the side view.
                 */}
-                <div className={cn('relative z-20 shrink-0', stacked ? 'h-0 w-full' : 'w-0')}>
+                <div className={cn('relative z-30 shrink-0', stacked ? 'h-0 w-full' : 'w-0')}>
                   <div
                     className={cn(
                       'absolute flex gap-1',
