@@ -17,6 +17,7 @@ export function Panel({
   aside,
   titleProps,
   inScroll = false,
+  borderWhenClosed = true,
   className,
   children,
 }: {
@@ -31,6 +32,8 @@ export function Panel({
   /** Extra props for the title's row (a drop target, say) */
   titleProps?: React.HTMLAttributes<HTMLHeadingElement>
   inScroll?: boolean
+  /** Folded, the title has a line under it; not when what follows draws its own (the timers' line, say) */
+  borderWhenClosed?: boolean
   className?: string
   children: ReactNode
 }) {
@@ -41,7 +44,8 @@ export function Panel({
         data-part="group-title"
         {...titleProps}
         className={cn(
-          'flex shrink-0 items-center border-b bg-background text-xs font-medium uppercase tracking-wide text-muted-foreground',
+          'flex shrink-0 items-center bg-background text-xs font-medium uppercase tracking-wide text-muted-foreground',
+          (open || borderWhenClosed) && 'border-b',
           inScroll && 'sticky top-0 z-10',
           titleProps?.className,
         )}

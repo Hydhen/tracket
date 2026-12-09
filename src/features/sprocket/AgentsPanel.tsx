@@ -61,6 +61,8 @@ export function AgentsPanel({
       title="Agents"
       count={tickets.length}
       startOpen={false}
+      // The timers below have a line of their own
+      borderWhenClosed={false}
       className="max-h-1/2 border-t"
       icon={
         needsYou ? (
