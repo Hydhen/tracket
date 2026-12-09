@@ -48,7 +48,7 @@ export default function App() {
     <>
       {mini && <MiniNotch />}
       {/* Hidden, not removed, while mini: what the person was doing is still there when it's back */}
-      <div className={cn('flex h-screen flex-col bg-background text-foreground', mini && 'hidden')}>
+      <div className={cn('flex h-screen flex-col overflow-hidden bg-background text-foreground', mini && 'hidden')}>
         <TitleBar />
         <div className="min-h-0 flex-1">
           <Screen />

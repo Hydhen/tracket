@@ -249,6 +249,13 @@
   html {
     @apply font-sans;
     }
+  /* The app is a window, not a page: its panes scroll inside themselves, and the page never does. Whatever sticks
+     out of the window (a pane laid out taller than it, a transform) is cut off instead of making the whole view scroll. */
+  html,
+  body {
+    height: 100%;
+    overflow: hidden;
+  }
   /* Tailwind resets buttons to the arrow cursor; clickable things should show the hand */
   button:not(:disabled),
   [role='button']:not([aria-disabled='true']),
