@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useState, type CSSProperties } from 'react'
 import { IssueRow } from '@/features/issues/IssueList'
 import { Panel } from '@/features/issues/Panel'
 import type { IssueSummary } from '@/lib/api'
@@ -22,6 +22,8 @@ export function AgentsPanel({
   onOpenSide,
   dragged,
   onDropped,
+  style,
+  className,
 }: {
   /** The tickets an agent works on */
   tickets: IssueSummary[]
@@ -33,6 +35,9 @@ export function AgentsPanel({
   /** The tickets being dragged, if any */
   dragged: IssueSummary[] | null
   onDropped: () => void
+  /** How tall it is, from whoever lays it out */
+  style?: CSSProperties
+  className?: string
 }) {
   const [over, setOver] = useState(false)
   const workflows = useSprocketWorkflows(!!dragged)
@@ -63,7 +68,8 @@ export function AgentsPanel({
       startOpen={false}
       // The timers below have a line of their own
       borderWhenClosed={false}
-      className="h-full"
+      className={className}
+      style={style}
       icon={
         needsYou ? (
           <span role="img" aria-label="An agent needs you" className="size-1.5 shrink-0 rounded-full" style={{ background: 'var(--sp-lit)' }} />
