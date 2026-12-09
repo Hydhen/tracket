@@ -6,7 +6,8 @@ import { usePanelOpen } from './panelStore'
 /**
  * A sidebar panel: a title that folds and unfolds it, and its content. By default the open panels of a column share
  * its height: each takes what its content needs and, when they do not all fit, they shrink together and scroll
- * inside. With `inScroll` the panel is one of several in a pane that scrolls as a whole: its title sticks at the top.
+ * inside. With `inScroll` the panel is one of several in a pane that scrolls as a whole: its title sticks at the top,
+ * and folding it is animated.
  */
 export function Panel({
   id,
@@ -64,7 +65,22 @@ export function Panel({
         </button>
         {aside}
       </h2>
-      {open && (inScroll ? children : <div className="min-h-0 flex-auto overflow-auto">{children}</div>)}
+      {inScroll ? (
+        // Folding slides the content shut: the row goes from its full height to none (the grid trick), and the
+        // folded content stays out of reach of the keyboard
+        <div
+          className={cn(
+            'grid transition-[grid-template-rows] duration-200 ease-out motion-reduce:transition-none',
+            open ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]',
+          )}
+        >
+          <div inert={!open} className="min-h-0 overflow-hidden">
+            {children}
+          </div>
+        </div>
+      ) : (
+        open && <div className="min-h-0 flex-auto overflow-auto">{children}</div>
+      )}
     </section>
   )
 }
