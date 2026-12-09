@@ -154,14 +154,15 @@ export function IssueRow({
               <Icon url={i.priority.iconUrl} />
             </span>
           )}
-          <AgentChip issueKey={i.key} />
-          {i.dueDate && (
-            <span
-              className={cn('ml-auto', isOverdue(i.dueDate) ? 'font-medium text-destructive' : 'text-muted-foreground')}
-            >
-              Due {formatDay(i.dueDate)}
-            </span>
-          )}
+          {/* The agent's state and the due date stick to the right side, side by side */}
+          <div className="ml-auto flex items-center gap-2">
+            <AgentChip issueKey={i.key} />
+            {i.dueDate && (
+              <span className={cn(isOverdue(i.dueDate) ? 'font-medium text-destructive' : 'text-muted-foreground')}>
+                Due {formatDay(i.dueDate)}
+              </span>
+            )}
+          </div>
         </div>
       </button>
       <button
