@@ -92,8 +92,9 @@ export function TitleBar() {
       </div>
 
       {signedIn && (
-        // Search and New ticket, after the name; the bar's height is the window controls' and does not change
-        <div className="ml-4 flex min-w-0 max-w-md flex-1 items-center gap-1.5">
+        // Search and New ticket, after the name; the bar's height is the window controls' and does not change.
+        // New ticket is flat like the cog and the window buttons, but next to the search it goes with.
+        <div className="ml-4 flex min-w-0 max-w-md flex-1 items-center gap-1 self-stretch">
           <button
             type="button"
             onClick={() => setPalette('open')}
@@ -108,9 +109,9 @@ export function TitleBar() {
             onClick={() => setCreating(true)}
             title="New ticket (Ctrl N)"
             aria-label="New ticket"
-            className="flex size-6 shrink-0 items-center justify-center rounded-md bg-muted/60 text-foreground hover:bg-accent"
+            className="flex w-9 shrink-0 items-center justify-center self-stretch text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
           >
-            <SquarePen className="size-3.5" />
+            <SquarePen className="size-4" />
           </button>
         </div>
       )}
