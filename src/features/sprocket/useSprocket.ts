@@ -102,10 +102,18 @@ export function useSprocketWorkflows(enabled: boolean) {
   })
 }
 
-/** The workflows to start as they are, and the one "Ask an agent" starts with what you write. */
+/** Sprocket's general workflow for requests: the one "Ask an agent" proposes first */
+const GENERAL_ASK = 'ask-an-agent'
+
+/**
+ * The workflows to start as they are, and those "Ask an agent" starts with what you write: `asks`, the general
+ * one first, and `ask`, the one proposed until you pick another.
+ */
 export function splitWorkflows(workflows: SprocketWorkflow[] | undefined) {
   const list = workflows ?? []
-  return { plain: list.filter((w) => !w.forRequests), ask: list.find((w) => w.forRequests) }
+  const requests = list.filter((w) => w.forRequests)
+  const asks = [...requests.filter((w) => w.id === GENERAL_ASK), ...requests.filter((w) => w.id !== GENERAL_ASK)]
+  return { plain: list.filter((w) => !w.forRequests), asks, ask: asks.at(0) }
 }
 
 /** The project's default workflow, while Sprocket still offers it. */

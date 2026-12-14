@@ -8,7 +8,9 @@ import { api, type ApiError, type IssueSummary, type SprocketJobState, type Spro
 import { timeAgo } from '@/lib/dates'
 import { cn } from '@/lib/utils'
 import { AgentChat } from './AgentChat'
+import { AgentQuestion } from './AgentQuestion'
 import { AgentsMenu } from './AgentsMenu'
+import { askedQuestions } from './questions'
 import { RunBoard } from './RunBoard'
 import { useTicketRuns } from './useSprocket'
 
@@ -187,6 +189,8 @@ function HeldNote({ until, said, who, pending, onUndo }: { until: string; said: 
  * A step or tool call waiting for someone. A tool ask offers Allow once, Always allow in this workflow and Deny; a step
  * Approve and Reject… (which asks for a reason first). A decision is held a few seconds, with Undo, before the agent
  * hears of it. "Ask" opens the conversation with the agent that is asking.
+ * An agent's question (AskUserQuestion) shows its options instead: the answer goes back to the agent, and Don't answer
+ * tells it to decide by itself.
  */
 function Waiting({ run, approval, onAsk }: { run: SprocketRun; approval: SprocketRun['approvals'][number]; onAsk: (stepId: string) => void }) {
   const queryClient = useQueryClient()
@@ -198,8 +202,8 @@ function Waiting({ run, approval, onAsk }: { run: SprocketRun; approval: Sprocke
     void queryClient.invalidateQueries({ queryKey: ['sprocket-runs'] })
     void queryClient.invalidateQueries({ queryKey: ['sprocket-tickets'] })
   }
-  const decide = useMutation<void, ApiError, { approve: boolean; always?: boolean }>({
-    mutationFn: ({ approve, always }) => api.sprocketDecide(approval.id, approve, me, reason, { always, undoSeconds: UNDO_SECONDS }),
+  const decide = useMutation<void, ApiError, { approve: boolean; always?: boolean; answer?: string }>({
+    mutationFn: ({ approve, always, answer }) => api.sprocketDecide(approval.id, approve, me, answer ?? reason, { always, undoSeconds: UNDO_SECONDS }),
     onSettled: refresh,
   })
   const undo = useMutation<void, ApiError>({ mutationFn: () => api.sprocketUndo(approval.id, me), onSettled: refresh })
@@ -208,8 +212,13 @@ function Waiting({ run, approval, onAsk }: { run: SprocketRun; approval: Sprocke
   const step = allSteps(run.steps).find((s) => s.id === stepId)
   const who = asked && asked !== 'you' ? asked : (step?.agent ?? 'The agent')
   const isTool = approval.kind === 'tool'
-  const title = isTool ? `${who} wants to use ${approval.toolName}` : `${step?.id ?? 'A step'} waits for your approval`
-  const action = isTool ? askedFor(approval) : ''
+  const questions = isTool ? askedQuestions(approval.toolName, approval.input) : null
+  const title = questions
+    ? `${who} asks you ${questions.length > 1 ? 'questions' : 'a question'}`
+    : isTool
+      ? `${who} wants to use ${approval.toolName}`
+      : `${step?.id ?? 'A step'} waits for your approval`
+  const action = isTool && !questions ? askedFor(approval) : ''
   const summary = isTool ? '' : approval.summary
   const talkTo = job ? `${stepId}${asked && asked !== 'you' ? `~${asked}` : ''}` : null
   const held = approval.held
@@ -223,10 +232,12 @@ function Waiting({ run, approval, onAsk }: { run: SprocketRun; approval: Sprocke
         </span>
         {!held && (
           <>
-            <Button size="sm" disabled={decide.isPending} onClick={() => decide.mutate({ approve: true })}>
-              {isTool ? 'Allow once' : 'Approve'}
-            </Button>
-            {isTool && (
+            {!questions && (
+              <Button size="sm" disabled={decide.isPending} onClick={() => decide.mutate({ approve: true })}>
+                {isTool ? 'Allow once' : 'Approve'}
+              </Button>
+            )}
+            {isTool && !questions && (
               <Button
                 size="sm"
                 variant="outline"
@@ -244,9 +255,10 @@ function Waiting({ run, approval, onAsk }: { run: SprocketRun; approval: Sprocke
               size="sm"
               variant="outline"
               disabled={decide.isPending}
+              title={questions ? 'The agent decides by itself and says what it assumed' : undefined}
               onClick={() => (rejecting || isTool ? decide.mutate({ approve: false }) : setRejecting(true))}
             >
-              {isTool ? 'Deny' : rejecting ? 'Reject' : 'Reject…'}
+              {questions ? "Don't answer" : isTool ? 'Deny' : rejecting ? 'Reject' : 'Reject…'}
             </Button>
             {talkTo && (
               <Button size="sm" variant="ghost" onClick={() => onAsk(talkTo)}>
@@ -257,6 +269,7 @@ function Waiting({ run, approval, onAsk }: { run: SprocketRun; approval: Sprocke
         )}
       </div>
       {action && <span className="rounded-md bg-muted px-2.5 py-1.5 font-mono text-xs break-words">{action}</span>}
+      {questions && !held && <AgentQuestion questions={questions} pending={decide.isPending} onSend={(answer) => decide.mutate({ approve: true, answer })} />}
       {!held && rejecting && !isTool && (
         <Input
           autoFocus
@@ -275,7 +288,19 @@ function Waiting({ run, approval, onAsk }: { run: SprocketRun; approval: Sprocke
           onUndo={() => undo.mutate()}
           said={
             <span style={{ color: held.decision === 'approve' ? 'var(--sp-ok)' : 'var(--sp-fail)' }}>
-              {held.decision === 'approve' ? (isTool ? (always ? 'Always allowed' : 'Allowed') : 'Approved') : isTool ? 'Denied' : 'Rejected'}
+              {questions
+                ? held.decision === 'approve'
+                  ? 'Answered'
+                  : 'Not answered'
+                : held.decision === 'approve'
+                  ? isTool
+                    ? always
+                      ? 'Always allowed'
+                      : 'Allowed'
+                    : 'Approved'
+                  : isTool
+                    ? 'Denied'
+                    : 'Rejected'}
               {held.by === me ? '' : ` by ${held.by}`}
             </span>
           }
