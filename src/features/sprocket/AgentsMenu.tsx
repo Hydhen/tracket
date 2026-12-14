@@ -5,6 +5,7 @@ import { Spinner } from '@/components/Spinner'
 import { Button } from '@/components/ui/button'
 import { useSession } from '@/features/auth/useSession'
 import { api, type ApiError, type IssueSummary, type SprocketRun } from '@/lib/api'
+import { AskPicker } from './AskPicker'
 import { SprocketMark } from './SprocketMark'
 import { defaultWorkflow, splitWorkflows, useDefaultsPrefs, useSprocketWorkflows } from './useSprocket'
 import { useTicketProject } from './worktree'
@@ -13,7 +14,8 @@ import { useTicketProject } from './worktree'
  * "Run with Sprocket": the workflows Sprocket offers, to start one on the ticket. The ticket's worktree is
  * made first (`worktreeFolder`, as Start working makes it), and Sprocket's agents work in it.
  * `trigger` is the header's Agents button, or the Agents section's "Run a workflow". The project's default workflow
- * (Settings › Sprocket) comes first; "Ask an agent…" takes what you want done in words.
+ * (Settings › Sprocket) comes first; "Ask an agent…" takes what you want done in words, for the workflow you pick
+ * among those that run requests.
  */
 export function AgentsMenu({
   issue,
@@ -31,7 +33,10 @@ export function AgentsMenu({
   const workflows = useSprocketWorkflows(open)
   const prefs = useDefaultsPrefs()
   const repo = useTicketProject(issue)
-  const { plain, ask } = splitWorkflows(workflows.data)
+  const { plain, asks, ask: firstAsk } = splitWorkflows(workflows.data)
+  // The workflow the request goes to: the general one until another is picked
+  const [askId, setAskId] = useState<string | null>(null)
+  const ask = asks.find((w) => w.id === askId) ?? firstAsk
   const preferred = defaultWorkflow(workflows.data, prefs, issue.projectKey, repo?.id)
   const listed = preferred ? [preferred, ...plain.filter((w) => w.id !== preferred.id)] : plain
   // The request being written, once "Ask an agent…" is picked
@@ -139,7 +144,9 @@ export function AgentsMenu({
                 <Sparkles className="size-3.5" style={{ color: 'var(--sp-accent)' }} />
                 Ask an agent…
               </span>
-              <span className="text-xs text-muted-foreground">Write what you want done; the agent plans the steps first</span>
+              <span className="text-xs text-muted-foreground">
+                {asks.length > 1 ? `Write what you want done, for one of ${asks.length} workflows` : 'Write what you want done; the agent plans the steps first'}
+              </span>
             </button>
           )}
           {ask && request !== null && (
@@ -150,6 +157,7 @@ export function AgentsMenu({
                 if (request.trim()) start.mutate({ workflow: ask.id, request: request.trim() })
               }}
             >
+              <AskPicker asks={asks} value={ask} onChange={setAskId} />
               <textarea
                 autoFocus
                 aria-label="What should the agent do?"

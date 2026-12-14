@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Spinner } from '@/components/Spinner'
 import { Button } from '@/components/ui/button'
 import { useAgentActions, useAgentsUi } from './agentActions'
+import { AskPicker } from './AskPicker'
 import { splitWorkflows, useSprocketPrefs, useSprocketReady, useSprocketTickets, useSprocketWorkflows } from './useSprocket'
 
 /** Bottom-centre, after tickets were handed to agents: what Sprocket did, for which tickets, and a way to it. */
@@ -47,12 +48,14 @@ function AgentsToast() {
   )
 }
 
-/** "Ask an agent": what you want done on the dropped tickets, run by the workflow Sprocket has for requests. */
+/** "Ask an agent": what you want done on the dropped tickets, run by the workflow you pick among those Sprocket has for requests. */
 function AskAgentDialog() {
   const issues = useAgentsUi((s) => s.asking)
   const close = useAgentsUi((s) => s.ask)
   const workflows = useSprocketWorkflows(!!issues)
-  const { ask } = splitWorkflows(workflows.data)
+  const { asks, ask: firstAsk } = splitWorkflows(workflows.data)
+  const [askId, setAskId] = useState<string | null>(null)
+  const ask = asks.find((w) => w.id === askId) ?? firstAsk
   const { start } = useAgentActions()
   const [request, setRequest] = useState('')
   const [sending, setSending] = useState(false)
@@ -95,11 +98,13 @@ function AskAgentDialog() {
         <h2 id="ask-agent-title" className="text-sm font-semibold">
           Ask an agent about {issues.length > 1 ? `${issues.length} tickets` : issues[0].key}
         </h2>
-        <p className="mt-1 text-xs text-muted-foreground">
-          {ask
-            ? `${ask.name} reads ${issues.length > 1 ? 'each ticket' : 'the ticket'}, plans the steps and waits for your approval before changing anything.`
-            : 'No workflow in Sprocket runs requests.'}
-        </p>
+        <div className="mt-2">
+          {ask ? (
+            <AskPicker asks={asks} value={ask} onChange={setAskId} />
+          ) : (
+            <p className="text-xs text-muted-foreground">No workflow in Sprocket runs requests.</p>
+          )}
+        </div>
         <textarea
           autoFocus
           aria-label="What should the agent do?"
