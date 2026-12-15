@@ -1,6 +1,9 @@
 import { openUrl } from '@tauri-apps/plugin-opener'
-import { useEffect, useMemo, useRef, type MouseEvent } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
+import { useContext, useEffect, useMemo, useRef, type MouseEvent } from 'react'
+import { TicketActionsContext } from '@/features/issues/ticketActions'
 import { useMediaViewer } from '@/features/media/useMediaViewer'
+import { api } from '@/lib/api'
 import { prepareJiraHtml, type AttachmentRef } from '@/lib/html'
 import { cn } from '@/lib/utils'
 
@@ -16,7 +19,9 @@ function failVideo(video: HTMLVideoElement) {
 
 /**
  * Renders Jira-rendered HTML (sanitized). Links open in the system browser; a picture or a video opens full size in
- * the viewer, to zoom into and to play in full screen.
+ * the viewer, to zoom into and to play in full screen. A link to a ticket that shows its address is a tag (see
+ * `prepareJiraHtml`): for a ticket of the person's site it gets the ticket's status once Jira has told it, and a click
+ * opens the ticket in the side view (Ctrl+click: in the browser).
  */
 export function JiraHtml({
   html,
@@ -32,6 +37,38 @@ export function JiraHtml({
 }) {
   const ref = useRef<HTMLDivElement>(null)
   const prepared = useMemo(() => prepareJiraHtml(html, site, attachments), [html, site, attachments])
+  const queryClient = useQueryClient()
+  const { openInSide } = useContext(TicketActionsContext)
+
+  // The status of the tickets the text links to, in their tags (the same query as opening one by its key: cached)
+  useEffect(() => {
+    const root = ref.current
+    if (!root) return
+    let current = true
+    for (const tag of root.querySelectorAll<HTMLElement>('a.jira-ticket[data-own]')) {
+      const key = tag.dataset.ticket
+      if (!key) continue
+      const jql = `key = "${key}"`
+      queryClient
+        .fetchQuery({ queryKey: ['search', jql], queryFn: () => api.searchIssues(jql, 1), staleTime: 60_000 })
+        .then(({ issues }) => {
+          const issue = issues[0]
+          if (!current || !issue || tag.querySelector('.jira-ticket-status')) return
+          const status = document.createElement('span')
+          status.className = 'jira-ticket-status'
+          status.dataset.part = 'chip'
+          status.dataset.category = issue.status.category
+          status.textContent = issue.status.name
+          tag.append(status)
+          tag.title = `${issue.key} · ${issue.summary}`
+        })
+        // Not readable (no access, offline…): the tag stays the key
+        .catch(() => undefined)
+    }
+    return () => {
+      current = false
+    }
+  }, [prepared, queryClient])
 
   // Image load/error events don't bubble, so listen in the capture phase
   useEffect(() => {
@@ -87,6 +124,8 @@ export function JiraHtml({
     const anchor = target.closest('a')
     if (!anchor) return
     e.preventDefault()
+    const ticket = anchor.matches('a.jira-ticket[data-own]') ? anchor.getAttribute('data-ticket') : null
+    if (ticket && !e.ctrlKey && !e.metaKey) return openInSide(ticket)
     const href = anchor.getAttribute('href')
     if (href && /^https?:/i.test(href)) openUrl(href)
   }

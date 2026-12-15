@@ -289,6 +289,39 @@
   margin: 0;
   border-radius: 0;
 }
+/* A link to a ticket, shown as a tag: its key, and its status once known */
+.jira-html a.jira-ticket {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.375rem;
+  padding: 0 0.375rem;
+  border: 1px solid var(--border);
+  border-radius: 0.375rem;
+  background: var(--muted);
+  color: var(--foreground);
+  font-weight: 500;
+  text-decoration: none;
+}
+.jira-html a.jira-ticket:hover {
+  background: var(--accent);
+}
+.jira-html .jira-ticket-status {
+  padding: 0 0.375rem;
+  border-radius: 0.25rem;
+  font-size: 11px;
+  font-weight: 500;
+  text-transform: uppercase;
+  background: var(--muted);
+  color: var(--muted-foreground);
+}
+.jira-html .jira-ticket-status[data-category='indeterminate'] {
+  background: var(--chip-active-bg);
+  color: var(--chip-active-fg);
+}
+.jira-html .jira-ticket-status[data-category='done'] {
+  background: var(--chip-done-bg);
+  color: var(--chip-done-fg);
+}
 /* Its middle level with the middle of the capitals, like the icon of a ticket mentioned in a comment */
 .jira-html img.jira-icon {
   vertical-align: -0.18em;

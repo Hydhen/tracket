@@ -166,8 +166,54 @@ function isIcon(img: Element, url: URL) {
   return declared > 0 && declared <= ICON_MAX_SIZE
 }
 
+/** Where the tickets of an Atlassian cloud site are: `<site>.atlassian.net/browse/KEY-1`, `…/projects/ABC/issues/ABC-1`, or a board's `selectedIssue=KEY-1` */
+const TICKET_PATH = /\/(?:browse|issues)\/([A-Z][A-Z0-9_]*-\d+)\/?$/
+const TICKET_KEY = /^[A-Z][A-Z0-9_]*-\d+$/
+
+/**
+ * The ticket an address of the Atlassian network points at, with whether it is on the person's own site (the only one
+ * whose tickets the app can read, and so tell the status of); null for any other address.
+ */
+export function ticketOfUrl(url: URL, siteOrigin: string): { key: string; own: boolean } | null {
+  const own = url.origin === siteOrigin
+  if (!own && !(url.protocol === 'https:' && url.hostname.endsWith('.atlassian.net'))) return null
+  const selected = url.searchParams.get('selectedIssue')
+  const key = TICKET_PATH.exec(url.pathname)?.[1] ?? (selected && TICKET_KEY.test(selected) ? selected : null)
+  return key ? { key, own } : null
+}
+
+/**
+ * A link to a ticket that shows its own address as its text (what Jira makes of an address pasted in a description)
+ * becomes a tag: the key, and for a ticket of the person's site, its status, which `JiraHtml` fills in once it knows.
+ * A link the author gave a text of their own keeps it.
+ */
+function tagTicketLinks(body: HTMLElement, site: string, siteOrigin: string) {
+  for (const a of body.querySelectorAll('a[href]')) {
+    if (a.querySelector('img, video, object, embed')) continue
+    const text = (a.textContent ?? '').trim()
+    if (text && !/^https?:\/\//i.test(text)) continue
+    let url: URL
+    try {
+      url = new URL(a.getAttribute('href') ?? '', site)
+    } catch {
+      continue
+    }
+    const ticket = ticketOfUrl(url, siteOrigin)
+    if (!ticket) continue
+    a.className = 'jira-ticket'
+    a.setAttribute('data-ticket', ticket.key)
+    if (ticket.own) a.setAttribute('data-own', 'true')
+    a.setAttribute('title', url.href)
+    const key = document.createElement('span')
+    key.className = 'jira-ticket-key'
+    key.textContent = ticket.key
+    a.replaceChildren(key)
+  }
+}
+
 /**
  * Sanitizes Jira-rendered HTML and makes it displayable:
+ * - links to tickets of the Atlassian network that show their address become tags (key, and status once known)
  * - images on the Jira site go through the authenticated `jira://` proxy
  * - links to attached videos become players, and so do the videos embedded in the page; `attachments` are the files of
  *   the ticket, which say what an embedded file is
@@ -271,6 +317,8 @@ export function prepareJiraHtml(html: string, site: string, attachments: Attachm
       }
     }
   }
+
+  tagTicketLinks(body, site, siteOrigin)
 
   for (const a of body.querySelectorAll('a[href]')) {
     try {
