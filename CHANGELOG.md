@@ -1,5 +1,13 @@
 # tracket
 
+## 0.14.0
+
+### Minor Changes
+
+- [#54](https://github.com/Hydhen/tracket/pull/54) [`e00ad0b`](https://github.com/Hydhen/tracket/commit/e00ad0b34f9fd874252f17c704000b3151c2d2b1) Thanks [@Hydhen](https://github.com/Hydhen)! - The assignee in a ticket's details is now a menu: give the ticket to yourself or to a favorite assignee, search anyone who can be assigned in its project, or unassign it. A toast offers Undo, like the other ways to assign.
+
+- [#53](https://github.com/Hydhen/tracket/pull/53) [`087ea68`](https://github.com/Hydhen/tracket/commit/087ea680ee9168cef093b8a119d026ba2f439892) Thanks [@Hydhen](https://github.com/Hydhen)! - A link to a ticket in a description or a comment that shows its whole address (Atlassian cloud: `…atlassian.net/browse/KEY-1`, or a board's `selectedIssue=KEY-1`) is now a tag with the ticket's key and, for a ticket of your own site, its status. A click opens that ticket in the side view; Ctrl+click opens it in the browser. A link you gave a text of your own keeps it.
+
 ## 0.13.0
 
 ### Minor Changes
