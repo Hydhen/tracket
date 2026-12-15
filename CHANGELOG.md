@@ -1,5 +1,11 @@
 # tracket
 
+## 0.14.2
+
+### Patch Changes
+
+- [`94bec00`](https://github.com/Hydhen/tracket/commit/94bec00b1b68b73b6aa63c2e986bd9cd5410e4e6) Thanks [@Hydhen](https://github.com/Hydhen)! - A ticket mentioned by its key in a description or a comment is now the same tag as a link to a ticket: its key and, for a ticket of your own site, its status, instead of an icon and an underlined name. The status in a ticket's tag is also centered in it, with as much space above as below.
+
 ## 0.14.1
 
 ### Patch Changes
