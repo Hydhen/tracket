@@ -1,5 +1,11 @@
 # tracket
 
+## 0.14.1
+
+### Patch Changes
+
+- [`6c16b90`](https://github.com/Hydhen/tracket/commit/6c16b901b8ad2be7a8a5d790284473a1aaebeb91) Thanks [@Hydhen](https://github.com/Hydhen)! - The Start working button and the caret that picks the project are now one joined button, instead of two with a gap between them.
+
 ## 0.14.0
 
 ### Minor Changes
