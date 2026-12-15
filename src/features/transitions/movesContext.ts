@@ -1,5 +1,5 @@
 import { createContext, useContext, type DragEvent } from 'react'
-import type { IssueSummary } from '@/lib/api'
+import type { IssueSummary, Person } from '@/lib/api'
 import type { DragSource } from './useMovesController'
 
 type Status = IssueSummary['status']
@@ -20,6 +20,8 @@ export interface TicketMoves {
   endDrag: () => void
   /** Assigns the ticket (or the whole group it is picked in) to the user, asking first when someone else has it */
   assign: (issue: IssueSummary) => void
+  /** Gives the ticket to a person, or to nobody: a choice made for this ticket alone, so nobody is asked first */
+  setAssignee: (issue: IssueSummary, to: Person | null) => void
   /** Moves tickets to a status: checks, applies it, then offers to undo */
   move: (issues: IssueSummary[], target: Status) => void
   /** Opens the dialog that edits the fields of the tickets */
@@ -41,6 +43,7 @@ export const TicketMovesContext = createContext<TicketMoves>({
   startDrag: () => {},
   endDrag: () => {},
   assign: () => {},
+  setAssignee: () => {},
   move: () => {},
   edit: () => {},
   notify: () => {},

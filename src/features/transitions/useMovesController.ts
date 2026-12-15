@@ -683,6 +683,10 @@ export function useMovesController({
     },
     clearMarks: () => setMarked((prev) => (prev.length > 0 ? [] : prev)),
     assign: (issue) => requestAssign(marked.some((m) => m.key === issue.key) ? marked : [issue]),
+    setAssignee: (issue, to) => {
+      if (to === null) void unassign([issue])
+      else if (!isAssignedTo(issue, to)) void assignTo([issue], to)
+    },
     startDrag: (issue, e, source = 'list') => {
       setAssigning(null)
       const group = marked.some((m) => m.key === issue.key) ? marked : [issue]
