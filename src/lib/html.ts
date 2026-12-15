@@ -182,16 +182,30 @@ export function ticketOfUrl(url: URL, siteOrigin: string): { key: string; own: b
   return key ? { key, own } : null
 }
 
+/** How Jira marks a ticket mentioned by its key (an `issue-link`, or the `jira-issue-macro` of a smart link) */
+const MENTION_LINK = 'a[data-issue-key], a.issue-link, a.jira-issue-macro-key'
+
 /**
- * A link to a ticket that shows its own address as its text (what Jira makes of an address pasted in a description)
- * becomes a tag: the key, and for a ticket of the person's site, its status, which `JiraHtml` fills in once it knows.
- * A link the author gave a text of their own keeps it.
+ * Whether the text of a link to a ticket is no text of the author's own, so that the link can become a tag: nothing,
+ * the address itself (what Jira makes of one pasted in a description), or the ticket as Jira writes a mention of it
+ * (its key, or its key and its summary). A link the author gave a text of their own keeps it, unless Jira says it is a
+ * mention.
+ */
+function isTicketLinkText(a: Element, key: string) {
+  const text = (a.textContent ?? '').trim()
+  return !text || /^https?:\/\//i.test(text) || text === key || text.startsWith(`${key} `) || a.matches(MENTION_LINK)
+}
+
+/**
+ * Every link to a ticket, whichever way it was written (a pasted address, or a mention by key, with the icon of the
+ * ticket's type and its key underlined), becomes the same tag: the key, and for a ticket of the person's site, its
+ * status, which `JiraHtml` fills in once it knows. The icon is dropped, and so is the status Jira writes after a mention,
+ * which the tag shows in its own way.
  */
 function tagTicketLinks(body: HTMLElement, site: string, siteOrigin: string) {
   for (const a of body.querySelectorAll('a[href]')) {
-    if (a.querySelector('img, video, object, embed')) continue
-    const text = (a.textContent ?? '').trim()
-    if (text && !/^https?:\/\//i.test(text)) continue
+    // A picture or a video is not a mention: only the small icon of the ticket's type is
+    if (a.querySelector('.jira-img-wrap, video, object, embed')) continue
     let url: URL
     try {
       url = new URL(a.getAttribute('href') ?? '', site)
@@ -199,21 +213,27 @@ function tagTicketLinks(body: HTMLElement, site: string, siteOrigin: string) {
       continue
     }
     const ticket = ticketOfUrl(url, siteOrigin)
-    if (!ticket) continue
+    if (!ticket || !isTicketLinkText(a, ticket.key)) continue
+
+    const text = (a.textContent ?? '').trim()
     a.className = 'jira-ticket'
     a.setAttribute('data-ticket', ticket.key)
     if (ticket.own) a.setAttribute('data-own', 'true')
-    a.setAttribute('title', url.href)
+    // A mention with the summary keeps it in the tooltip, as the tag shows the key only
+    a.setAttribute('title', text && !/^https?:\/\//i.test(text) ? text : url.href)
     const key = document.createElement('span')
     key.className = 'jira-ticket-key'
     key.textContent = ticket.key
     a.replaceChildren(key)
+
+    if (ticket.own) a.closest('.jira-issue-macro')?.querySelectorAll('.aui-lozenge').forEach((status) => status.remove())
   }
 }
 
 /**
  * Sanitizes Jira-rendered HTML and makes it displayable:
- * - links to tickets of the Atlassian network that show their address become tags (key, and status once known)
+ * - links to tickets of the Atlassian network, pasted as an address or mentioned by key, become tags (key, and status
+ *   once known)
  * - images on the Jira site go through the authenticated `jira://` proxy
  * - links to attached videos become players, and so do the videos embedded in the page; `attachments` are the files of
  *   the ticket, which say what an embedded file is

@@ -292,7 +292,8 @@
 /* A link to a ticket, shown as a tag: its key, and its status once known */
 .jira-html a.jira-ticket {
   display: inline-flex;
-  align-items: baseline;
+  /* Centered, not on the baseline: the status is smaller than the key, so on the baseline its box sits low in the tag */
+  align-items: center;
   gap: 0.375rem;
   padding: 0 0.375rem;
   border: 1px solid var(--border);
@@ -309,6 +310,7 @@
   padding: 0 0.375rem;
   border-radius: 0.25rem;
   font-size: 11px;
+  line-height: 1.5;
   font-weight: 500;
   text-transform: uppercase;
   background: var(--muted);
