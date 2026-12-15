@@ -19,6 +19,7 @@ import { BOARD_ISSUES } from '@/features/board/useBoard'
 import { JiraHtml } from '@/components/JiraHtml'
 import { Spinner } from '@/components/Spinner'
 import { Button } from '@/components/ui/button'
+import { MenuButton } from '@/components/ui/menu-button'
 import {
   fieldLabel,
   isJiraField,
@@ -33,7 +34,7 @@ import { WorktreeConflictDialog } from '@/features/workspace/WorktreeConflictDia
 import { launcherName, useLauncher, type LauncherId } from '@/features/workspace/launcher'
 import { useProjects } from '@/features/workspace/repos'
 import { fieldsUsed, PROJECT_FIELD, resolveProject, type FieldValues } from '@/features/workspace/routing'
-import { ProjectPicker } from '@/features/workspace/ProjectPicker'
+import { ProjectMenu } from '@/features/workspace/ProjectMenu'
 import {
   api,
   ApiError,
@@ -441,37 +442,43 @@ export function IssueDetail({
               {sprocketReady && sprocketPrefs.button && (
                 <AgentsMenu issue={issue} worktreeFolder={worktreeFolder} trigger="header" />
               )}
-              <Button
-                variant="outline"
-                size="icon"
-                title={
-                  projects.length === 0
-                    ? 'Set up a project to start working'
-                    : target
-                      ? `Start working in ${target.name} (${target.path}): worktree and ${appName}`
-                      : routing.isPending && routingFields.length > 0
-                        ? `Start working: worktree and ${appName}`
-                        : projects.some((p) => p.manual)
-                          ? 'Pick the project of this ticket to start working'
-                          : 'No project has the metadata of this ticket yet: see the settings'
+              <MenuButton
+                action={{
+                  title:
+                    projects.length === 0
+                      ? 'Set up a project to start working'
+                      : target
+                        ? `Start working in ${target.name} (${target.path}): worktree and ${appName}`
+                        : routing.isPending && routingFields.length > 0
+                          ? `Start working: worktree and ${appName}`
+                          : projects.some((p) => p.manual)
+                            ? 'Pick the project of this ticket to start working'
+                            : 'No project has the metadata of this ticket yet: see the settings',
+                  'aria-label': 'Start working on this ticket',
+                  ref: startRef,
+                  disabled: startWork.isPending,
+                  onClick: (e) => onStartWork(e.currentTarget),
+                  children: startWork.isPending ? <Spinner /> : <LauncherOutline id={app} className="size-4" />,
+                }}
+                caret={{
+                  title: chosen ? `Worked on in ${chosen.name} (picked by hand)` : 'Which project this ticket is worked on in',
+                  'aria-label': 'Project of this ticket',
+                }}
+                open={pickingProject}
+                onOpenChange={setPickingProject}
+                menuClassName="w-72"
+                menu={
+                  projects.length > 0 && (
+                    <ProjectMenu
+                      issueKey={issue.key}
+                      projects={projects}
+                      chosenId={chosen?.id}
+                      automatic={chosen ? undefined : routingFields.length === 0 || routing.data ? (target ?? null) : undefined}
+                      onDone={() => setPickingProject(false)}
+                    />
+                  )
                 }
-                aria-label="Start working on this ticket"
-                ref={startRef}
-                disabled={startWork.isPending}
-                onClick={(e) => onStartWork(e.currentTarget)}
-              >
-                {startWork.isPending ? <Spinner /> : <LauncherOutline id={app} className="size-4" />}
-              </Button>
-              {projects.length > 0 && (
-                <ProjectPicker
-                  issueKey={issue.key}
-                  projects={projects}
-                  chosenId={chosen?.id}
-                  automatic={chosen ? undefined : routingFields.length === 0 || routing.data ? (target ?? null) : undefined}
-                  open={pickingProject}
-                  onOpenChange={setPickingProject}
-                />
-              )}
+              />
               <PinButton issueKey={issue.key} />
               <Button
                 variant="outline"
