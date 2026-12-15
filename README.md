@@ -39,6 +39,8 @@ Tracket only ever talks to the Jira site you sign in to.
 - **My views** (off until you turn it on in Settings > Appearance > Sidebar), under the tabs: lists of your own, made with chips (project, status, assignee, due date) or with JQL,
   or from one of your starred Jira filters, grouped by status, assignee or project. The builder previews what Jira
   finds, and each view's chip says how many.
+- **Assignee** (in the ticket's details): click it to give the ticket to you, to a favorite assignee, or to anyone who can be
+  assigned in its project (type to search), or to unassign it. A toast offers Undo.
 - **Status rules** (Settings > Status rules): moving a ticket to In Progress assigns it to you, also when someone else
   has it. The status menu says so before you pick, and Undo gives the ticket back. You can change the statuses, keep
   it to unassigned tickets, or turn it off.

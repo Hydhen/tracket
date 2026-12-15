@@ -61,6 +61,7 @@ import { DevelopmentSection } from '@/features/development/DevelopmentSection'
 import { pendingStart } from '@/features/create/pendingStart'
 import { isFromSprocket, useSprocketPrefs, useSprocketReady } from '@/features/sprocket/useSprocket'
 import { ticketWorktree } from '@/features/sprocket/worktree'
+import { AssigneeMenu } from '@/features/assign/AssigneeMenu'
 import { StatusMenu } from '@/features/transitions/StatusMenu'
 import { useTicketMoves } from '@/features/transitions/movesContext'
 import { StatusPill } from './StatusPill'
@@ -366,7 +367,8 @@ export function IssueDetail({
     ) : (
       '—'
     ),
-    assignee: <PersonLabel person={detail?.assignee} />,
+    // Nothing to change until the detail says who has it
+    assignee: detail ? <AssigneeMenu issue={issue} person={detail.assignee} /> : <PersonLabel person={undefined} />,
     reporter: <PersonLabel person={detail?.reporter} />,
     updated: timeAgo(issue.updated),
     // Nothing until the detail has loaded, so a dash doesn't flash before the real value
