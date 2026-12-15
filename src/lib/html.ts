@@ -166,8 +166,8 @@ function isIcon(img: Element, url: URL) {
   return declared > 0 && declared <= ICON_MAX_SIZE
 }
 
-/** Where the tickets of an Atlassian cloud site are: `<site>.atlassian.net/browse/KEY-1`, or a board's `selectedIssue=KEY-1` */
-const TICKET_PATH = /^\/browse\/([A-Z][A-Z0-9_]*-\d+)\/?$/
+/** Where the tickets of an Atlassian cloud site are: `<site>.atlassian.net/browse/KEY-1`, `…/projects/ABC/issues/ABC-1`, or a board's `selectedIssue=KEY-1` */
+const TICKET_PATH = /\/(?:browse|issues)\/([A-Z][A-Z0-9_]*-\d+)\/?$/
 const TICKET_KEY = /^[A-Z][A-Z0-9_]*-\d+$/
 
 /**
@@ -189,7 +189,7 @@ export function ticketOfUrl(url: URL, siteOrigin: string): { key: string; own: b
  */
 function tagTicketLinks(body: HTMLElement, site: string, siteOrigin: string) {
   for (const a of body.querySelectorAll('a[href]')) {
-    if (a.children.length > 0) continue
+    if (a.querySelector('img, video, object, embed')) continue
     const text = (a.textContent ?? '').trim()
     if (text && !/^https?:\/\//i.test(text)) continue
     let url: URL
