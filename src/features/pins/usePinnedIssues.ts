@@ -2,9 +2,13 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { api, type IssueSummary } from '@/lib/api'
 import { usePins } from './pinStore'
 
-/** The pinned tickets found in `list`, in the order they were pinned in. */
+/**
+ * The pinned tickets found in `list`, in the order they were pinned in. A ticket that `list` holds twice shows as its
+ * first copy: callers put the freshest source first.
+ */
 export function pinnedIn(keys: string[], list: IssueSummary[]): IssueSummary[] {
-  const byKey = new Map(list.map((i) => [i.key, i]))
+  const byKey = new Map<string, IssueSummary>()
+  for (const issue of list) if (!byKey.has(issue.key)) byKey.set(issue.key, issue)
   return keys.flatMap((k) => byKey.get(k) ?? [])
 }
 
@@ -33,5 +37,8 @@ export function usePinnedIssues(known: IssueSummary[], enabled: boolean) {
     placeholderData: keepPreviousData,
     retry: false,
   })
+  // The lists are kept up to date (and patched the moment a ticket moves): what was fetched only fills in for the
+  // tickets they don't hold. Without this, a copy kept from before the ticket joined a list (the previous result stays
+  // shown while a new one loads) would hide its current status.
   return { keys, issues: pinnedIn(keys, [...known, ...(fetched.data?.issues ?? [])]) }
 }
