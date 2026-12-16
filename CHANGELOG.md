@@ -1,5 +1,15 @@
 # tracket
 
+## 0.15.0
+
+### Minor Changes
+
+- [`d9cc941`](https://github.com/Hydhen/tracket/commit/d9cc941852deadaab5f7f84c306feab9d0788eab) Thanks [@Hydhen](https://github.com/Hydhen)! - The prompt Claude Code starts with when you use Start working can now be customized in Settings › Quick start, for all projects and, optionally, for each project on its own. It can mention the ticket's key, summary and link with `{key}`, `{summary}` and `{url}`, and can be reset to the default.
+
+### Patch Changes
+
+- [`26989c7`](https://github.com/Hydhen/tracket/commit/26989c7ae47e0118a7338e64197ffd7471cb7e42) Thanks [@Hydhen](https://github.com/Hydhen)! - The "New" badge on Sprocket in the settings goes away for good once you have opened Sprocket there or signed in to it, instead of showing every time.
+
 ## 0.14.2
 
 ### Patch Changes
