@@ -34,6 +34,9 @@ interface SprocketPrefs {
   defaults: Record<string, string>
   /** The workflow pre-selected for the tickets of a repository (a Quick start project), by its id */
   repoDefaults: Record<string, string>
+  /** Sprocket was opened in the settings, or connected to: its "New" badge there is gone for good */
+  seen: boolean
+  markSeen: () => void
   set: (prefs: Partial<Record<Toggle, boolean>>) => void
   setDefault: (project: string, workflow: string | null) => void
   setRepoDefault: (repo: string, workflow: string | null) => void
@@ -51,6 +54,8 @@ export const useSprocketPrefs = create<SprocketPrefs>()(
       draftAgent: 'planner',
       defaults: {},
       repoDefaults: {},
+      seen: false,
+      markSeen: () => set({ seen: true }),
       set: (prefs) => set(prefs),
       setRepoDefault: (repo, workflow) =>
         set((s) => {
@@ -72,7 +77,7 @@ export const useSprocketPrefs = create<SprocketPrefs>()(
       name: 'tracket-sprocket',
       storage: persistStorage,
       version: 1,
-      partialize: ({ section, button, tab, notify, draft, draftAgent, defaults, repoDefaults }) => ({
+      partialize: ({ section, button, tab, notify, draft, draftAgent, defaults, repoDefaults, seen }) => ({
         section,
         button,
         tab,
@@ -81,6 +86,7 @@ export const useSprocketPrefs = create<SprocketPrefs>()(
         draftAgent,
         defaults,
         repoDefaults,
+        seen,
       }),
     },
   ),

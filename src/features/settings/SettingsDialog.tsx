@@ -10,6 +10,7 @@ import { elapsedOf, useNow, useTimers } from '@/features/timer/timerStore'
 import { AboutSettings } from '@/features/update/AboutSettings'
 import { QuickStartSettings } from '@/features/workspace/QuickStartSettings'
 import { SprocketSettings } from '@/features/sprocket/SprocketSettings'
+import { useSprocketPrefs, useSprocketSession } from '@/features/sprocket/useSprocket'
 import type { Session } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { ResolveDefaultsSettings } from '@/features/transitions/ResolveDefaultsSettings'
@@ -118,6 +119,14 @@ export function SettingsDialog({
   const [category, setCategory] = useState<Category>(linkProject ? 'quickstart' : CATEGORIES[0].id)
   const tabs = useRef<Record<string, HTMLButtonElement | null>>({})
 
+  // Sprocket is no longer new once it has been looked at in the settings, or connected to
+  const sprocketSeen = useSprocketPrefs((s) => s.seen)
+  const markSprocketSeen = useSprocketPrefs((s) => s.markSeen)
+  const sprocketConnected = !!useSprocketSession().data
+  useEffect(() => {
+    if (category === 'sprocket' || sprocketConnected) markSprocketSeen()
+  }, [category, sprocketConnected, markSprocketSeen])
+
   useEffect(() => {
     const onKeyDown = (e: globalThis.KeyboardEvent) => e.key === 'Escape' && onClose()
     window.addEventListener('keydown', onKeyDown)
@@ -182,7 +191,7 @@ export function SettingsDialog({
                 >
                   <CategoryIcon className="size-4 shrink-0" />
                   {label}
-                  {id === 'sprocket' && <span className="ml-auto text-[10px] font-semibold uppercase text-(--sp-accent)">New</span>}
+                  {id === 'sprocket' && !sprocketSeen && <span className="ml-auto text-[10px] font-semibold uppercase text-(--sp-accent)">New</span>}
                 </button>
               ))}
             </div>
