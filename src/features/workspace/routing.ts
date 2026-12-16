@@ -20,6 +20,8 @@ export interface WorkProject {
   manual?: boolean
   /** The project's root folder: a repository, or a folder inside one (a monorepo's package) */
   path: string
+  /** The prompt for Claude Code in this project, in place of the general one (see `prompt.ts`) */
+  prompt?: string
 }
 
 /** Two metadata are enough to tell a project's tickets apart. */

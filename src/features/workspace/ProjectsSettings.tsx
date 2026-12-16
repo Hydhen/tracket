@@ -1,13 +1,15 @@
 import { useQueries } from '@tanstack/react-query'
 import { open } from '@tauri-apps/plugin-dialog'
-import { FolderOpen, Plus, Trash2, X } from 'lucide-react'
-import { useState, type FormEvent } from 'react'
+import { Braces, FolderOpen, Plus, Trash2, X } from 'lucide-react'
+import { Fragment, useState, type FormEvent } from 'react'
 import { Spinner } from '@/components/Spinner'
 import { Button } from '@/components/ui/button'
 import { editMetaQuery } from '@/features/bulk/sharedFields'
 import { onePerProject, useIssues, viewJql } from '@/features/issues/useIssues'
 import { useJiraFields } from '@/features/settings/useJiraFields'
 import { api, type ApiError, type FieldRef } from '@/lib/api'
+import { usePromptTemplate } from './prompt'
+import { PromptEditor } from './PromptSettings'
 import { useProjects } from './repos'
 import { MAX_CONDITIONS, PROJECT_FIELD, type Condition } from './routing'
 
@@ -35,7 +37,10 @@ interface Draft {
  * site, so they are read from it, not listed here.
  */
 export function ProjectsSettings({ initialProject }: { initialProject?: string }) {
-  const { projects, chosen, link, unlink } = useProjects()
+  const { projects, chosen, link, unlink, setPrompt } = useProjects()
+  const generalPrompt = usePromptTemplate((s) => s.template)
+  // The project whose own prompt is being edited, in a row under it
+  const [promptOf, setPromptOf] = useState<string | null>(null)
   const [name, setName] = useState('')
   // Manual: no metadata, its tickets are picked on each ticket
   const [manual, setManual] = useState(false)
@@ -130,7 +135,8 @@ export function ProjectsSettings({ initialProject }: { initialProject?: string }
             </thead>
             <tbody className="divide-y">
               {projects.map((project) => (
-                <tr key={project.id} className="align-top">
+                <Fragment key={project.id}>
+                <tr className="align-top">
                   <td className="px-3 py-2 font-medium">{project.name}</td>
                   <td className="px-3 py-2">
                     <div className="flex flex-col items-start gap-1">
@@ -148,23 +154,56 @@ export function ProjectsSettings({ initialProject }: { initialProject?: string }
                           {c.name} = <span className="font-medium">{c.value}</span>
                         </span>
                       ))}
+                      {project.prompt && <span className="rounded bg-muted px-1.5 py-0.5 text-xs">Own prompt</span>}
                     </div>
                   </td>
                   <td className="min-w-44 px-3 py-2">
                     <div className="text-muted-foreground [overflow-wrap:anywhere]">{project.path}</div>
                   </td>
                   <td className="pr-2 pt-1.5">
-                    <Button
-                      variant="ghost"
-                      size="icon-xs"
-                      title={`Remove ${project.name}`}
-                      aria-label={`Remove ${project.name}`}
-                      onClick={() => unlink(project.id)}
-                    >
-                      <Trash2 />
-                    </Button>
+                    <div className="flex">
+                      <Button
+                        variant="ghost"
+                        size="icon-xs"
+                        title={project.prompt ? `Prompt of ${project.name} (its own)` : `Prompt of ${project.name} (the general one)`}
+                        aria-label={`Prompt for Claude Code of ${project.name}`}
+                        aria-expanded={promptOf === project.id}
+                        className={project.prompt ? 'text-foreground' : 'text-muted-foreground'}
+                        onClick={() => setPromptOf(promptOf === project.id ? null : project.id)}
+                      >
+                        <Braces strokeWidth={2.5} />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon-xs"
+                        title={`Remove ${project.name}`}
+                        aria-label={`Remove ${project.name}`}
+                        onClick={() => unlink(project.id)}
+                      >
+                        <Trash2 />
+                      </Button>
+                    </div>
                   </td>
                 </tr>
+                {promptOf === project.id && (
+                  <tr className="bg-muted/20">
+                    <td colSpan={4} className="px-3 py-3">
+                      <div className="mb-2 text-xs text-muted-foreground">
+                        Prompt for Claude Code in {project.name}. Left empty, the general prompt is used.
+                      </div>
+                      <PromptEditor
+                        value={project.prompt ?? ''}
+                        onChange={(value) => setPrompt(project.id, value)}
+                        label={`Prompt for Claude Code of ${project.name}`}
+                        placeholder={generalPrompt}
+                        resetLabel="Use the general prompt"
+                        resetDisabled={!project.prompt}
+                        onReset={() => setPrompt(project.id, '')}
+                      />
+                    </td>
+                  </tr>
+                )}
+                </Fragment>
               ))}
             </tbody>
           </table>

@@ -17,6 +17,8 @@ interface ProjectsState {
    */
   link: (project: Omit<WorkProject, 'id'>) => void
   unlink: (id: string) => void
+  /** Sets the prompt for Claude Code of a project; blank goes back to the general prompt */
+  setPrompt: (id: string, prompt: string) => void
   /** Puts the ticket in a project by hand; null goes back to what its metadata say */
   choose: (key: string, projectId: string | null) => void
 }
@@ -43,6 +45,7 @@ function sanitize(raw: unknown): WorkProject[] {
       when: manual ? [] : when,
       ...(manual ? { manual } : {}),
       path: item.path,
+      ...(isText(item.prompt) ? { prompt: item.prompt } : {}),
     })
   }
   return projects
@@ -69,6 +72,14 @@ export const useProjects = create<ProjectsState>()(
         set((s) => ({
           projects: s.projects.filter((p) => p.id !== id),
           chosen: Object.fromEntries(Object.entries(s.chosen).filter(([, p]) => p !== id)),
+        })),
+      setPrompt: (id, prompt) =>
+        set((s) => ({
+          projects: s.projects.map((p) => {
+            if (p.id !== id) return p
+            const { prompt: _old, ...rest } = p
+            return prompt.trim() ? { ...rest, prompt } : rest
+          }),
         })),
       choose: (key, projectId) =>
         set((s) => {

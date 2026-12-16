@@ -197,7 +197,7 @@ export function IssueDetail({
       const worktree = outcome.worktree
       if (app === 'herdr') {
         // Claude Code is started there with the prompt, so there is nothing to paste
-        const launch = await api.openInHerdr(worktree.folder, issue.key, workPrompt(issue, site))
+        const launch = await api.openInHerdr(worktree.folder, issue.key, workPrompt(issue, site, project))
         return { kind: 'started', worktree, app, promptSent: launch.promptSent, alreadyOpen: launch.alreadyOpen }
       }
       await api.openInVscode(worktree.folder)
@@ -334,7 +334,7 @@ export function IssueDetail({
     const resolved = routingFields.length === 0 || !!routing.data
     if (resolved && !target && projects.some((p) => p.manual)) return setPickingProject(true)
     if (projects.length === 0 || (resolved && !target)) return linkRepo(issue.projectKey)
-    if (app === 'vscode') void copyText(workPrompt(issue, site)).then((ok) => ok && copyPopup.show(anchor))
+    if (app === 'vscode') void copyText(workPrompt(issue, site, target)).then((ok) => ok && copyPopup.show(anchor))
     startWork.mutate(undefined)
   }
 
@@ -548,7 +548,7 @@ export function IssueDetail({
                       className="underline hover:text-foreground"
                       onClick={(e) => {
                         const anchor = e.currentTarget
-                        void copyText(workPrompt(issue, site)).then((ok) => ok && copyPopup.show(anchor))
+                        void copyText(workPrompt(issue, site, target)).then((ok) => ok && copyPopup.show(anchor))
                       }}
                     >
                       Copy it

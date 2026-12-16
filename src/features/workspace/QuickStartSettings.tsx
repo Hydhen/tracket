@@ -2,6 +2,7 @@ import { cn } from '@/lib/utils'
 import { LauncherLogo } from './LauncherLogo'
 import { LAUNCHERS, useLauncher } from './launcher'
 import { ProjectsSettings } from './ProjectsSettings'
+import { PromptSettings } from './PromptSettings'
 
 /**
  * Everything the "Start working" button of a ticket uses: the app it opens the worktree in, and
@@ -41,6 +42,10 @@ export function QuickStartSettings({ initialProject }: { initialProject?: string
             </span>
           </label>
         ))}
+      </div>
+
+      <div className="mt-6 border-t pt-4">
+        <PromptSettings />
       </div>
 
       <div className="mt-6 border-t pt-4">
