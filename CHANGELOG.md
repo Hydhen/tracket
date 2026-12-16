@@ -1,5 +1,11 @@
 # tracket
 
+## 0.15.1
+
+### Patch Changes
+
+- [`8ccbd79`](https://github.com/Hydhen/tracket/commit/8ccbd79a9d4c43b80ebb4d7d7b2f720daa8c1283) Thanks [@Hydhen](https://github.com/Hydhen)! - A pinned ticket now shows its current status. It could keep an older one when it had been listed on its own before it joined your Open list.
+
 ## 0.15.0
 
 ### Minor Changes
