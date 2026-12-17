@@ -4,6 +4,8 @@ import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 
 import { Spinner } from '@/components/Spinner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { useCreateDefaults } from '@/features/bulk/defaultFields'
+import { emptyDraft } from '@/features/bulk/edits'
 import { SprocketMark } from '@/features/sprocket/SprocketMark'
 import { defaultWorkflow, useSprocketPrefs, useSprocketReady, useSprocketWorkflows } from '@/features/sprocket/useSprocket'
 import { useProjects } from '@/features/workspace/repos'
@@ -11,6 +13,8 @@ import { PROJECT_FIELD, type WorkProject } from '@/features/workspace/routing'
 import { api, type CreateType, type IssueSummary, type SprocketQuestion } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { DEFAULT_PRIORITIES, draftQuestion, parseDraft, similarJql, type Draft } from './draft'
+import { extraChanges, seedDrafts, type ExtraDrafts } from './extraChanges'
+import { ExtraFields } from './ExtraFields'
 
 const ISSUE_KEY = /^[A-Z][A-Z0-9_]*-\d+$/
 const POLL_MS = 1500
@@ -45,6 +49,7 @@ const jiraProjectRepo = (repos: WorkProject[], projectKey: string) =>
  */
 export function CreateDialog({
   me,
+  account,
   myIssues,
   defaultProject,
   onCreated,
@@ -53,6 +58,8 @@ export function CreateDialog({
 }: {
   /** Your name, for Sprocket */
   me: string
+  /** You, for the fields of the create screen that pick a person */
+  account: { accountId: string; displayName: string }
   myIssues: IssueSummary[]
   defaultProject: string | undefined
   onCreated: (ticket: CreatedTicket) => void
@@ -119,6 +126,34 @@ export function CreateDialog({
   })
   const priorities = screenPriorities.data?.length ? screenPriorities.data : DEFAULT_PRIORITIES
   const subtaskType = (types.data ?? []).find((t) => t.subtask)
+  // What the create screen insists on beyond the dialog's own fields (a custom field, say): asked for the type that
+  // will be created, which is the first one until another is picked
+  const [extraDrafts, setExtraDrafts] = useState<ExtraDrafts>({})
+  const createType = mainTypes.find((t) => t.id === typeId) ?? mainTypes[0]
+  const extras = useQuery({
+    queryKey: ['create-extras', projectKey, createType?.id],
+    queryFn: () => api.getCreateExtras(projectKey, createType!.id),
+    enabled: !!createType,
+    staleTime: 10 * 60_000,
+  })
+  // Settings › New ticket: what the fields start with, for those nothing was typed in yet
+  const extraDefaults = useCreateDefaults((s) => s.fields)
+  const shownDrafts = seedDrafts(extras.data, extraDefaults, extraDrafts)
+  const filled = extraChanges(extras.data, shownDrafts)
+  // A screen that couldn't be read doesn't stop the ticket: Jira says what it lacks if it refuses
+  const extrasReady = !createType || extras.isError || (!!extras.data && filled.complete)
+  const extraFields = extras.data && (
+    <ExtraFields
+      extras={extras.data}
+      drafts={shownDrafts}
+      projectKey={projectKey}
+      me={account}
+      // Editing a field starts from what it shows, a default included
+      onDraft={(key, patch) =>
+        setExtraDrafts((prev) => ({ ...prev, [key]: { ...(prev[key] ?? shownDrafts[key] ?? emptyDraft), ...patch } }))
+      }
+    />
+  )
   const projectName = projects.data?.find((p) => p.key === projectKey)?.name ?? projectKey
 
   const close = () => {
@@ -253,6 +288,7 @@ export function CreateDialog({
         description,
         priority: step === 'draft' && priority ? priority : null,
         labels: step === 'draft' ? labels.split(/[\s,]+/).filter(Boolean) : [],
+        fields: filled.changes,
       })
       const notes: string[] = []
       const errors: string[] = []
@@ -262,9 +298,12 @@ export function CreateDialog({
       if (subtasks.length && !subtaskType) errors.push('No sub-task created: the project has no sub-task type')
       else if (subtasks.length && subtaskType) {
         let made = 0
+        // What the sub-task type's screen requires too, from what was filled in above when it is the same field
+        const subExtras = await api.getCreateExtras(projectKey, subtaskType.id).catch(() => undefined)
+        const subFields = extraChanges(subExtras, seedDrafts(subExtras, extraDefaults, shownDrafts)).changes
         for (const s of subtasks) {
           try {
-            await api.createIssue({ projectKey, issueTypeId: subtaskType.id, summary: s, parentKey: created.key })
+            await api.createIssue({ projectKey, issueTypeId: subtaskType.id, summary: s, parentKey: created.key, fields: subFields })
             made++
           } catch (e) {
             errors.push(`Sub-task "${s}": ${e instanceof Error ? e.message : String(e)}`)
@@ -327,7 +366,7 @@ export function CreateDialog({
   }
 
   const canSubmit =
-    !!projectKey && !!mainTypes.length && (drafting ? note.trim() !== '' : summary.trim() !== '') && !busy
+    !!projectKey && !!mainTypes.length && (drafting ? note.trim() !== '' : summary.trim() !== '' && extrasReady) && !busy
   const submit = () => {
     if (!canSubmit) return
     if (drafting) void startDraft()
@@ -338,7 +377,7 @@ export function CreateDialog({
     if (e.key !== 'Enter' || !(e.ctrlKey || e.metaKey)) return
     e.preventDefault()
     if (step === 'draft') {
-      if (!busy && !revising && summary.trim()) void create('open')
+      if (!busy && !revising && summary.trim() && extrasReady) void create('open')
     } else if (step === 'write') submit()
   }
 
@@ -498,6 +537,7 @@ export function CreateDialog({
                       className="resize-y rounded-md border bg-transparent px-3 py-2.5 text-sm leading-relaxed"
                     />
                   </div>
+                  {extraFields}
                 </>
               )}
 
@@ -680,6 +720,7 @@ export function CreateDialog({
                     <Input id="draft-labels" className="h-8 text-[13px]" value={labels} placeholder="none" onChange={(e) => setLabels(e.target.value)} />
                   </div>
                 </div>
+                {extraFields}
                 <div className={field}>
                   <div className="flex items-center gap-2">
                     <label htmlFor="draft-description" className="text-xs text-muted-foreground">
@@ -803,7 +844,7 @@ export function CreateDialog({
               <Button variant="outline" size="sm" className="ml-auto" disabled={!!busy || revising} onClick={() => setStep('write')}>
                 Back
               </Button>
-              <Button variant="outline" size="sm" disabled={!!busy || revising || !summary.trim()} onClick={() => void create('start')}>
+              <Button variant="outline" size="sm" disabled={!!busy || revising || !summary.trim() || !extrasReady} onClick={() => void create('start')}>
                 {busy === 'start' && <Spinner />}
                 Create &amp; start working
               </Button>
@@ -812,14 +853,14 @@ export function CreateDialog({
                   variant="outline"
                   size="sm"
                   title={`Starts ${workflow.name}, the default workflow of ${projectKey}`}
-                  disabled={!!busy || revising || !summary.trim()}
+                  disabled={!!busy || revising || !summary.trim() || !extrasReady}
                   onClick={() => void create('workflow')}
                 >
                   {busy === 'workflow' && <Spinner />}
                   Create &amp; hand to {workflow.name}
                 </Button>
               )}
-              <Button size="sm" disabled={!!busy || revising || !summary.trim()} onClick={() => void create('open')}>
+              <Button size="sm" disabled={!!busy || revising || !summary.trim() || !extrasReady} onClick={() => void create('open')}>
                 {busy === 'open' && <Spinner />}
                 Create in Jira
               </Button>

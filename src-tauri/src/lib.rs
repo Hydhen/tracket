@@ -68,6 +68,7 @@ pub fn run() {
             create::get_create_types,
             create::create_issue,
             create::get_create_priorities,
+            create::get_create_extras,
             create::link_issues,
             create::get_issue_summary,
             board::get_board_columns,

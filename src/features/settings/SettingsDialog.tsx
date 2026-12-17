@@ -1,9 +1,10 @@
-import { ArrowRightLeft, CircleCheck, Cog, Info, ListChecks, LogOut, PanelTop, Palette, Rocket, UserRoundCheck, X, type LucideIcon } from 'lucide-react'
+import { ArrowRightLeft, CircleCheck, Cog, FilePlus, Info, ListChecks, LogOut, PanelTop, Palette, Rocket, UserRoundCheck, X, type LucideIcon } from 'lucide-react'
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { Spinner } from '@/components/Spinner'
 import { Button } from '@/components/ui/button'
 import { AssigneeSettings } from '@/features/assign/AssigneeSettings'
+import { NewTicketSettings } from '@/features/create/NewTicketSettings'
 import { useLogout } from '@/features/auth/useSession'
 import { BulkEditSettings } from '@/features/bulk/BulkEditSettings'
 import { elapsedOf, useNow, useTimers } from '@/features/timer/timerStore'
@@ -18,7 +19,7 @@ import { StatusRulesSettings } from '@/features/transitions/StatusRulesSettings'
 import { AppearanceSettings } from './AppearanceSettings'
 import { TicketDetailsSettings } from './TicketDetailsSettings'
 
-type Category = 'appearance' | 'details' | 'bulk' | 'resolve' | 'rules' | 'assignees' | 'quickstart' | 'sprocket' | 'account' | 'about'
+type Category = 'appearance' | 'details' | 'bulk' | 'resolve' | 'rules' | 'assignees' | 'newticket' | 'quickstart' | 'sprocket' | 'account' | 'about'
 
 const CATEGORIES: { id: Category; label: string; icon: LucideIcon }[] = [
   { id: 'appearance', label: 'Appearance', icon: Palette },
@@ -27,6 +28,7 @@ const CATEGORIES: { id: Category; label: string; icon: LucideIcon }[] = [
   { id: 'resolve', label: 'Resolve defaults', icon: CircleCheck },
   { id: 'rules', label: 'Status rules', icon: ArrowRightLeft },
   { id: 'assignees', label: 'Favorite assignees', icon: UserRoundCheck },
+  { id: 'newticket', label: 'New ticket', icon: FilePlus },
   { id: 'quickstart', label: 'Quick start', icon: Rocket },
   { id: 'sprocket', label: 'Sprocket', icon: Cog },
   { id: 'account', label: 'Account', icon: LogOut },
@@ -222,6 +224,7 @@ export function SettingsDialog({
             {category === 'resolve' && <ResolveDefaultsSettings />}
             {category === 'rules' && <StatusRulesSettings />}
             {category === 'assignees' && <AssigneeSettings />}
+            {category === 'newticket' && <NewTicketSettings />}
             {category === 'quickstart' && <QuickStartSettings initialProject={linkProject} />}
             {category === 'sprocket' && <SprocketSettings />}
             {category === 'account' && <AccountSettings session={session} />}

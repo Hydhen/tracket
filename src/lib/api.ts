@@ -408,6 +408,15 @@ export interface NewIssue {
   labels?: string[]
   /** For a sub-task */
   parentKey?: string | null
+  /** The other fields the create screen requires (see `getCreateExtras`) */
+  fields?: FieldChange[]
+}
+
+/** What a type's create screen insists on beyond what the New ticket dialog has: a custom field, say */
+export interface CreateExtras {
+  required: EditField[]
+  /** Required fields that can't be filled in here */
+  unsupported: string[]
 }
 
 export interface CreatedIssue {
@@ -474,6 +483,9 @@ export const api = {
   /** The priorities the create screen of that type of ticket offers; empty when it has no priority */
   getCreatePriorities: (projectKey: string, issueTypeId: string) =>
     call<string[]>('get_create_priorities', { projectKey, issueTypeId }),
+  /** The fields the create screen of that type requires, which the New ticket dialog has no input for */
+  getCreateExtras: (projectKey: string, issueTypeId: string) =>
+    call<CreateExtras>('get_create_extras', { projectKey, issueTypeId }),
   createIssue: (issue: NewIssue) => call<CreatedIssue>('create_issue', { issue }),
   /** One ticket, read directly (a ticket just created isn't found by search yet) */
   getIssueSummary: (key: string) => call<IssueSummary>('get_issue_summary', { key }),

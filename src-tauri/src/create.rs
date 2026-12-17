@@ -3,7 +3,7 @@
 //! Tickets are created through REST API v2, where the description is wiki markup text (as `edit.rs` writes it); API v3
 //! would need the Atlassian Document Format.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use reqwest::Url;
 use serde::{Deserialize, Serialize};
@@ -13,7 +13,7 @@ use crate::auth::{Credentials, load_credentials};
 use crate::detail::validate_key;
 use crate::error::{AppError, Result};
 use crate::jira::{ISSUE_FIELDS, IssueSummary, RawIssue, ensure_ok, summarize};
-use crate::metadata::{is_label, is_project_key};
+use crate::metadata::{EditField, FieldChange, RawField, edit_body, is_label, is_project_key, screen_fields};
 
 /// Jira's own limit on a summary
 const MAX_SUMMARY: usize = 255;
@@ -205,6 +205,9 @@ pub struct NewIssue {
     /// For a sub-task
     #[serde(default)]
     pub parent_key: Option<String>,
+    /// The other fields the project's create screen insists on (a custom field, say), see `get_create_extras`
+    #[serde(default)]
+    pub fields: Vec<FieldChange>,
 }
 
 #[derive(Serialize, Debug, PartialEq)]
@@ -242,7 +245,47 @@ fn check(issue: &NewIssue) -> Result<()> {
     if let Some(parent) = &issue.parent_key {
         validate_key(parent)?;
     }
+    extra_fields(&issue.fields)?;
     Ok(())
+}
+
+/// What the dialog has its own inputs for (or that Jira fills in): never taken from the extra fields
+const OWN_FIELDS: &[&str] = &[
+    "project", "issuetype", "summary", "description", "priority", "labels", "parent", "reporter", "comment", "worklog",
+    "attachment", "issuelinks", "timetracking",
+];
+
+/// The extra fields as a new ticket takes them: all in `fields`, the lists whole (an edit adds to what is there).
+fn extra_fields(changes: &[FieldChange]) -> Result<Map<String, Value>> {
+    if changes.is_empty() {
+        return Ok(Map::new());
+    }
+    let body = edit_body(changes)?;
+    let mut fields = match body.get("fields") {
+        Some(Value::Object(f)) => f.clone(),
+        _ => Map::new(),
+    };
+    if let Some(Value::Object(update)) = body.get("update") {
+        for (key, operations) in update {
+            let values: Vec<Value> =
+                operations.as_array().into_iter().flatten().filter_map(|op| op.get("add").cloned()).collect();
+            if !values.is_empty() {
+                fields.insert(key.clone(), Value::Array(values));
+            }
+        }
+    }
+    fields.retain(|key, _| !OWN_FIELDS.contains(&key.as_str()));
+    Ok(fields)
+}
+
+/// Adds the extra fields to the request, without ever replacing one the request already has.
+fn with_extra_fields(mut body: Value, extra: Map<String, Value>) -> Value {
+    if let Some(Value::Object(fields)) = body.get_mut("fields") {
+        for (key, value) in extra {
+            fields.entry(key).or_insert(value);
+        }
+    }
+    body
 }
 
 /// The request's fields. Optional ones the type's create screen lacks (or a priority it doesn't have) are left out, and
@@ -318,6 +361,67 @@ pub async fn get_create_priorities(
     Ok(create_screen(&http, &credentials, &project_key, &issue_type_id).await?.priorities)
 }
 
+/// What the create screen of a type insists on beyond the fields the dialog has (a custom field such as a team)
+#[derive(Serialize, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct CreateExtras {
+    /// To fill in, as editors to show
+    pub required: Vec<EditField>,
+    /// Names of required fields that can't be filled in here
+    pub unsupported: Vec<String>,
+}
+
+/// A field of the create screen: Jira names it `fieldId` there, where its edit screen has it as a key
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ScreenField {
+    field_id: String,
+    #[serde(flatten)]
+    field: RawField,
+}
+
+#[derive(Deserialize)]
+struct ScreenPage {
+    #[serde(alias = "values", default)]
+    fields: Vec<ScreenField>,
+}
+
+fn extras_of(page: ScreenPage) -> CreateExtras {
+    let fields: HashMap<String, RawField> = page
+        .fields
+        .into_iter()
+        .filter(|f| !OWN_FIELDS.contains(&f.field_id.as_str()))
+        .map(|f| (f.field_id, f.field))
+        .collect();
+    let screen = screen_fields(fields);
+    CreateExtras { required: screen.required, unsupported: screen.unsupported }
+}
+
+/// The fields the type's create screen requires (no default) that the dialog doesn't have, so a project that insists
+/// on a custom field can still be created in.
+#[tauri::command]
+pub async fn get_create_extras(
+    http: tauri::State<'_, reqwest::Client>,
+    project_key: String,
+    issue_type_id: String,
+) -> Result<CreateExtras> {
+    if !is_project_key(&project_key) || !is_numeric_id(&issue_type_id) {
+        return Err(AppError::new("invalidQuery", "Invalid project or ticket type"));
+    }
+    let credentials = credentials()?;
+    let page: ScreenPage = get(
+        &http,
+        &credentials,
+        url(
+            &credentials,
+            &format!("/rest/api/3/issue/createmeta/{project_key}/issuetypes/{issue_type_id}"),
+            &[("maxResults", "200")],
+        )?,
+    )
+    .await?;
+    Ok(extras_of(page))
+}
+
 /// Creates the ticket; gives its key.
 #[tauri::command]
 pub async fn create_issue(http: tauri::State<'_, reqwest::Client>, issue: NewIssue) -> Result<Created> {
@@ -326,6 +430,7 @@ pub async fn create_issue(http: tauri::State<'_, reqwest::Client>, issue: NewIss
 
     let screen = create_screen(&http, &credentials, &issue.project_key, &issue.issue_type_id).await?;
     let (body, dropped) = create_body(&issue, &screen);
+    let body = with_extra_fields(body, extra_fields(&issue.fields)?);
 
     let response = http
         .post(format!("{}/rest/api/2/issue", credentials.site))
@@ -385,7 +490,11 @@ mod tests {
 
     use serde_json::json;
 
-    use super::{FieldsPage, NewIssue, RawStatus, Screen, TypesPage, check, create_body, distinct_statuses};
+    use super::{
+        FieldsPage, NewIssue, RawStatus, Screen, ScreenPage, TypesPage, check, create_body, distinct_statuses, extra_fields,
+        extras_of, with_extra_fields,
+    };
+    use crate::metadata::FieldKind;
 
     fn screen(fields: &[&str], priorities: &[&str]) -> Screen {
         Screen {
@@ -476,6 +585,57 @@ mod tests {
         assert!(check(&bad).is_err());
         let mut bad = issue();
         bad.project_key = "sis".into();
+        assert!(check(&bad).is_err());
+    }
+
+    #[test]
+    fn asks_for_the_required_fields_the_dialog_has_no_input_for() {
+        let page: ScreenPage = serde_json::from_value(json!({ "fields": [
+            { "fieldId": "summary", "name": "Summary", "required": true, "schema": { "type": "string" } },
+            { "fieldId": "reporter", "name": "Reporter", "required": true, "schema": { "type": "user" } },
+            { "fieldId": "customfield_10050", "name": "Dev Team", "required": true, "operations": ["set"],
+              "schema": { "type": "option", "custom": "com.atlassian.jira.plugin.system.customfieldtypes:select" },
+              "allowedValues": [{ "id": "1", "value": "Platform" }, { "id": "2", "value": "Apps" }] },
+            { "fieldId": "customfield_10051", "name": "Squad", "required": true, "hasDefaultValue": true,
+              "schema": { "type": "option" }, "allowedValues": [{ "id": "3", "value": "A" }] },
+            { "fieldId": "customfield_10052", "name": "Notes", "required": false, "schema": { "type": "string",
+              "custom": "com.atlassian.jira.plugin.system.customfieldtypes:textfield" } },
+            { "fieldId": "customfield_10053", "name": "Sprint goal", "required": true,
+              "schema": { "type": "something-new" } }
+        ]}))
+        .unwrap();
+        let extras = extras_of(page);
+        assert_eq!(extras.required.len(), 1);
+        assert_eq!(extras.required[0].key, "customfield_10050");
+        assert_eq!(extras.required[0].name, "Dev Team");
+        assert_eq!(extras.required[0].kind, FieldKind::Choice);
+        assert_eq!(extras.required[0].choices.len(), 2);
+        assert_eq!(extras.unsupported, ["Sprint goal"]);
+    }
+
+    #[test]
+    fn sends_the_extra_fields_with_the_ticket_without_replacing_its_own() {
+        let mut dev = issue();
+        dev.fields = serde_json::from_value(json!([
+            { "key": "customfield_10050", "op": "setChoice", "id": "1" },
+            { "key": "customfield_10060", "op": "modify", "items": "choices", "add": ["7", "8"], "remove": [] },
+            { "key": "summary", "op": "setText", "text": "Something else" }
+        ]))
+        .unwrap();
+        let extra = extra_fields(&dev.fields).unwrap();
+        assert_eq!(extra["customfield_10050"], json!({ "id": "1" }));
+        assert_eq!(extra["customfield_10060"], json!([{ "id": "7" }, { "id": "8" }]));
+        assert!(!extra.contains_key("summary"));
+        let (body, _) = create_body(&dev, &screen(&["summary"], &[]));
+        let body = with_extra_fields(body, extra);
+        assert_eq!(body["fields"]["summary"], json!("Scale idle tenants to zero"));
+        assert_eq!(body["fields"]["customfield_10050"], json!({ "id": "1" }));
+    }
+
+    #[test]
+    fn refuses_an_extra_field_that_is_not_a_field_key() {
+        let mut bad = issue();
+        bad.fields = serde_json::from_value(json!([{ "key": "a b", "op": "setText", "text": "x" }])).unwrap();
         assert!(check(&bad).is_err());
     }
 

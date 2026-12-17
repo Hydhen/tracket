@@ -113,4 +113,7 @@ export const useBulkDefaults = createDefaults('tracket-bulk-fields')
 /** The fields filled in when a ticket is moved to a done status ("resolved"), with the values they get */
 export const useResolveDefaults = createDefaults('tracket-resolve-defaults')
 
+/** The fields New ticket asks for beyond its own (what Jira's create screen requires), with the values they start with */
+export const useCreateDefaults = createDefaults('tracket-create-defaults')
+
 export type DefaultsStore = typeof useBulkDefaults

@@ -302,7 +302,7 @@ pub async fn get_edit_meta(
 }
 
 /// What values a list field is changed by.
-#[derive(Deserialize, Clone, Copy)]
+#[derive(Deserialize, Clone, Copy, Debug)]
 #[serde(rename_all = "camelCase")]
 pub enum Items {
     /// Plain strings
@@ -313,7 +313,7 @@ pub enum Items {
     Users,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Debug)]
 #[serde(tag = "op", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum Op {
     SetChoice {
@@ -352,7 +352,7 @@ pub enum Op {
 }
 
 /// One change to make on an issue's field.
-#[derive(Deserialize)]
+#[derive(Deserialize, Debug)]
 pub struct FieldChange {
     key: String,
     #[serde(flatten)]

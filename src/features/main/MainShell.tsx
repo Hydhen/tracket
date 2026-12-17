@@ -744,6 +744,7 @@ export function MainShell({ session }: { session: Session }) {
         {creating && (
           <CreateDialog
             me={session.displayName}
+            account={{ accountId: session.accountId, displayName: session.displayName }}
             myIssues={issues}
             defaultProject={selected?.projectKey}
             onClose={() => setCreating(false)}
