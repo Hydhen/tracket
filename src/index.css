@@ -290,7 +290,8 @@
   border-radius: 0;
 }
 /* A link to a ticket, shown as a tag: its key, and its status once known */
-.jira-html a.jira-ticket {
+.jira-html a.jira-ticket,
+.jira-html a.jira-pr {
   display: inline-flex;
   /* Centered, not on the baseline: the status is smaller than the key, so on the baseline its box sits low in the tag */
   align-items: center;
@@ -303,8 +304,19 @@
   font-weight: 500;
   text-decoration: none;
 }
-.jira-html a.jira-ticket:hover {
+.jira-html a.jira-ticket:hover,
+.jira-html a.jira-pr:hover {
   background: var(--accent);
+}
+/* `prose` makes an svg of the text a block of its own, with margins */
+.jira-html .jira-pr-icon {
+  flex-shrink: 0;
+  margin: 0;
+  color: var(--muted-foreground);
+}
+/* The tag sits on the line by the baseline of its first item: here the text's rather than the icon's */
+.jira-html a.jira-pr > span {
+  align-self: baseline;
 }
 .jira-html .jira-ticket-status {
   padding: 0 0.375rem;

@@ -14,6 +14,10 @@ const VIDEO_NAME = /\.(mp4|m4v|webm|ogv|mov)(?![a-z0-9])/i
 const EXPAND_ICON =
   '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>'
 
+/** The icon of a pull request (lucide's `git-pull-request`) */
+const PULL_REQUEST_ICON =
+  '<svg class="jira-pr-icon" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M13 6h3a2 2 0 0 1 2 2v7M6 9v12"/></svg>'
+
 const decoded = (text: string) => {
   try {
     return decodeURIComponent(text)
@@ -230,10 +234,54 @@ function tagTicketLinks(body: HTMLElement, site: string, siteOrigin: string) {
   }
 }
 
+/** GitLab (on any host, as it is often self-hosted): `group/…/repo/-/merge_requests/12` */
+const MERGE_REQUEST_PATH = /\/([^/]+)\/-\/merge_requests\/(\d+)(?:\/|$)/
+/** GitHub: `owner/repo/pull/12`. Bitbucket: `workspace/repo/pull-requests/12` */
+const PULL_REQUEST_PATHS: Record<string, RegExp> = {
+  'github.com': /^\/[^/]+\/([^/]+)\/pull\/(\d+)(?:\/|$)/,
+  'bitbucket.org': /^\/[^/]+\/([^/]+)\/pull-requests\/(\d+)(?:\/|$)/,
+}
+
+/** How a merge or pull request is referred to (`repo!12`, `repo#12`), or null for any other address */
+export function pullRequestOfUrl(url: URL): string | null {
+  if (url.protocol !== 'https:' && url.protocol !== 'http:') return null
+  const merge = MERGE_REQUEST_PATH.exec(url.pathname)
+  if (merge) return `${decoded(merge[1])}!${merge[2]}`
+  const pull = PULL_REQUEST_PATHS[url.hostname]?.exec(url.pathname)
+  return pull ? `${decoded(pull[1])}#${pull[2]}` : null
+}
+
+/**
+ * Every link to a merge or pull request becomes a tag with its icon. A pasted address is shortened to the repository
+ * and number; a text the author gave the link is kept.
+ */
+function tagPullRequestLinks(body: HTMLElement, site: string) {
+  for (const a of body.querySelectorAll('a[href]')) {
+    if (a.querySelector('.jira-img-wrap, video, object, embed')) continue
+    let url: URL
+    try {
+      url = new URL(a.getAttribute('href') ?? '', site)
+    } catch {
+      continue
+    }
+    const reference = pullRequestOfUrl(url)
+    if (!reference) continue
+
+    const text = (a.textContent ?? '').trim()
+    const label = document.createElement('span')
+    label.textContent = !text || /^https?:\/\//i.test(text) ? reference : text
+    a.className = 'jira-pr'
+    a.setAttribute('title', url.href)
+    a.innerHTML = PULL_REQUEST_ICON
+    a.append(label)
+  }
+}
+
 /**
  * Sanitizes Jira-rendered HTML and makes it displayable:
  * - links to tickets of the Atlassian network, pasted as an address or mentioned by key, become tags (key, and status
  *   once known)
+ * - links to merge and pull requests (GitLab, GitHub, Bitbucket) become tags with an icon
  * - images on the Jira site go through the authenticated `jira://` proxy
  * - links to attached videos become players, and so do the videos embedded in the page; `attachments` are the files of
  *   the ticket, which say what an embedded file is
@@ -339,6 +387,7 @@ export function prepareJiraHtml(html: string, site: string, attachments: Attachm
   }
 
   tagTicketLinks(body, site, siteOrigin)
+  tagPullRequestLinks(body, site)
 
   for (const a of body.querySelectorAll('a[href]')) {
     try {
