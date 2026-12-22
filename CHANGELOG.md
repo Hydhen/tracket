@@ -1,5 +1,11 @@
 # tracket
 
+## 0.18.0
+
+### Minor Changes
+
+- [`bb341df`](https://github.com/Hydhen/tracket/commit/bb341dfef7a0d130ba279735d9fd3c62172e08ec) Thanks [@Hydhen](https://github.com/Hydhen)! - A link to a merge request or pull request (GitLab, GitHub, Bitbucket) in a description or a comment now shows as a tag with an icon. A pasted address is shortened to the repository and number, such as `repo!12`.
+
 ## 0.17.0
 
 ### Minor Changes
