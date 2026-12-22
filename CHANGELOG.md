@@ -1,5 +1,13 @@
 # tracket
 
+## 0.17.0
+
+### Minor Changes
+
+- [`88555c4`](https://github.com/Hydhen/tracket/commit/88555c401070455c54e162d472ae27b54a03c0ef) Thanks [@Hydhen](https://github.com/Hydhen)! - Your own comments can now be deleted, with the trash button that shows next to the pencil when you point at them. Tracket asks you to confirm first.
+
+- [`88555c4`](https://github.com/Hydhen/tracket/commit/88555c401070455c54e162d472ae27b54a03c0ef) Thanks [@Hydhen](https://github.com/Hydhen)! - Ctrl+R now refreshes only the open ticket, instead of reloading the whole app. Ctrl+Shift+R still reloads the app.
+
 ## 0.16.0
 
 ### Minor Changes
