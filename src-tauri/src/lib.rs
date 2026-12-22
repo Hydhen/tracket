@@ -80,6 +80,7 @@ pub fn run() {
             edit::update_description,
             attachment::upload_attachment,
             comment::add_comment,
+            comment::delete_comment,
             comment::get_comment_source,
             comment::update_comment,
             transition::get_transitions,

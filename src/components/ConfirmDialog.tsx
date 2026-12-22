@@ -8,12 +8,15 @@ export function ConfirmDialog({
   confirmLabel,
   onConfirm,
   onCancel,
+  busy = false,
 }: {
   title: string
   children: ReactNode
   confirmLabel: string
   onConfirm: () => void
   onCancel: () => void
+  /** The answer is being carried out: it can't be given twice */
+  busy?: boolean
 }) {
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => e.key === 'Escape' && onCancel()
@@ -41,7 +44,7 @@ export function ConfirmDialog({
           <Button variant="ghost" size="sm" autoFocus onClick={onCancel}>
             Cancel
           </Button>
-          <Button size="sm" onClick={onConfirm}>
+          <Button size="sm" disabled={busy} onClick={onConfirm}>
             {confirmLabel}
           </Button>
         </div>

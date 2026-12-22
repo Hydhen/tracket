@@ -11,6 +11,7 @@ import {
   Pencil,
   RefreshCw,
   SlidersHorizontal,
+  Trash2,
 } from 'lucide-react'
 import { useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useSession } from '@/features/auth/useSession'
@@ -49,7 +50,8 @@ import { mediaUrl } from '@/lib/html'
 import { formatDay, isOverdue, timeAgo } from '@/lib/dates'
 import { cn } from '@/lib/utils'
 import { CommentEditor } from './CommentEditor'
-import { useAddCommentShortcut } from './useAddCommentShortcut'
+import { DeleteCommentDialog } from './DeleteCommentDialog'
+import { usePaneShortcut } from './usePaneShortcut'
 import { DescriptionEditor } from './DescriptionEditor'
 import { Icon } from './IssueList'
 import { isWideValue } from './fieldValue'
@@ -140,7 +142,8 @@ export function IssueDetail({
   const [editingDescription, setEditingDescription] = useState(false)
   const [commenting, setCommenting] = useState(false)
   const [editingComment, setEditingComment] = useState<string | null>(null)
-  // Jira only lets people edit their own comments
+  const [deletingComment, setDeletingComment] = useState<string | null>(null)
+  // Only one's own comments are offered for editing and deleting
   const myAccountId = useSession().data?.accountId
 
   // Worktree + the chosen app (VS Code or herdr), in the folder of the project the ticket belongs to
@@ -216,7 +219,8 @@ export function IssueDetail({
   const paneRef = useRef<HTMLDivElement>(null)
   const newCommentRef = useRef<HTMLDivElement>(null)
   const [commentRequests, setCommentRequests] = useState(0)
-  useAddCommentShortcut(paneRef, () => {
+  usePaneShortcut(paneRef, 'r', refresh)
+  usePaneShortcut(paneRef, 'm', () => {
     setCommentsOpen(true)
     setCommenting(true)
     setCommentRequests((n) => n + 1)
@@ -492,7 +496,7 @@ export function IssueDetail({
               <Button
                 variant="outline"
                 size="icon"
-                title="Refresh this ticket"
+                title="Refresh this ticket (Ctrl+R)"
                 aria-label="Refresh this ticket"
                 disabled={refreshing}
                 onClick={refresh}
@@ -787,6 +791,16 @@ export function IssueDetail({
                             <Pencil className="size-3" />
                           </button>
                         )}
+                        {editingComment !== c.id && myAccountId && c.author?.accountId === myAccountId && (
+                          <button
+                            onClick={() => setDeletingComment(c.id)}
+                            title="Delete comment"
+                            aria-label="Delete comment"
+                            className="-ml-1 self-center rounded p-0.5 text-muted-foreground opacity-0 hover:bg-accent hover:text-destructive focus-visible:opacity-100 group-hover/comment:opacity-100"
+                          >
+                            <Trash2 className="size-3" />
+                          </button>
+                        )}
                       </div>
                       {editingComment === c.id ? (
                         <div className="mt-2">
@@ -799,6 +813,13 @@ export function IssueDetail({
                   </li>
                 ))}
               </ul>
+              {deletingComment && (
+                <DeleteCommentDialog
+                  issueKey={issue.key}
+                  commentId={deletingComment}
+                  onClose={() => setDeletingComment(null)}
+                />
+              )}
             </section>
           </>
         )}

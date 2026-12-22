@@ -88,6 +88,31 @@ pub async fn update_comment(
     Ok(())
 }
 
+/// Removes a comment from the issue. Jira keeps no copy of it.
+#[tauri::command]
+pub async fn delete_comment(
+    http: tauri::State<'_, reqwest::Client>,
+    key: String,
+    id: String,
+) -> Result<()> {
+    validate_key(&key)?;
+    validate_comment_id(&id)?;
+    let credentials = credentials()?;
+
+    let response = http
+        .delete(format!(
+            "{}/rest/api/2/issue/{key}/comment/{id}",
+            credentials.site
+        ))
+        .basic_auth(&credentials.email, Some(&credentials.token))
+        .send()
+        .await
+        .map_err(AppError::network)?;
+    ensure_ok(response).await?;
+
+    Ok(())
+}
+
 /// A person a comment mentions, as the editor lists them.
 #[derive(Serialize, Clone, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]

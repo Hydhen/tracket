@@ -513,6 +513,7 @@ export const api = {
   addComment: (key: string, text: string) => call<void>('add_comment', { key, text }),
   getCommentSource: (key: string, id: string) => call<CommentSource>('get_comment_source', { key, id }),
   updateComment: (key: string, id: string, text: string) => call<void>('update_comment', { key, id, text }),
+  deleteComment: (key: string, id: string) => call<void>('delete_comment', { key, id }),
   /** The extra fields (custom ones included) the ticket's Jira offers to show */
   getTicketFields: (key: string) => call<FieldRef[]>('get_ticket_fields', { key }),
   /** What the ticket holds in those fields, as strings to display (empty when unset) */
